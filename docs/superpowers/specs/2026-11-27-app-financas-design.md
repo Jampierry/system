@@ -80,6 +80,44 @@ Seguem as 8 telas da prévia clicável:
 - Sem degradê entre cores, sem brilho e sem emoji. Ícones de linha, um conjunto só.
 - A prévia aprovada fica em: https://claude.ai/artifact/7Eu2z6gHw76cHQRi89BXKc
 
+## Regras de negócio (minhas escolhas, a confirmar)
+
+**Contas e lançamentos**
+- Tipos de conta: corrente, carteira e poupança. Cartão de crédito é uma entidade própria, não uma conta.
+- Cada conta tem um saldo inicial (campo). O saldo é o saldo inicial mais os lançamentos efetivados. Lançamentos futuros não entram no saldo atual.
+- Todo lançamento tem estado: efetivado ou pendente, como no Mobills.
+
+**Cartão de crédito**
+- O limite é por cartão. Cada cartão tem dia de fechamento e dia de vencimento.
+- Uma compra entra na fatura pelo dia de fechamento. Cada parcela é um lançamento próprio, com data e fatura próprias.
+- Pagar a fatura é uma transferência da conta para o cartão, para a despesa não ser contada duas vezes.
+- Compra de cartão conta nos relatórios e no orçamento na **data da compra** (ver pergunta aberta abaixo).
+
+**Recorrência**
+- Uma recorrência é um modelo. Ao abrir o app, ele cria os lançamentos que já venceram e os do mês seguinte, sem processo em segundo plano.
+- Editar ou excluir pergunta: só este, ou este e os seguintes.
+- Parcelamento (compra dividida em N parcelas, valor total conhecido) é diferente de recorrência (valor repetido sem fim definido).
+
+**Orçamento e metas**
+- Orçamento mensal por categoria, sem rolagem de saldo não gasto. O alerta aparece a partir de 90% do limite, só na tela.
+- Meta tem valor-alvo, prazo e aportes manuais, sem vínculo automático com conta.
+
+**Categorias**
+- Há categorias padrão pré-carregadas, cada uma com ícone de linha e uma cor da paleta do Cobalto. Sem subcategorias na primeira versão. O usuário escolhe entre os ícones e cores já oferecidos.
+
+**Recibos e backup**
+- A foto do recibo fica no sistema de arquivos do app, com só o caminho no banco.
+- O backup é um arquivo `.zip` com um JSON versionado e as fotos. Importar mescla por UUID e a alteração mais recente vence. Arquivos de versões antigas continuam importáveis.
+- Exportação manual pelo menu de compartilhar do sistema, com um lembrete local mensal. CSV de lançamentos à parte.
+
+**Plataformas**
+- iOS 16 ou superior, Android 8 ou superior, com build de desenvolvimento (dev build), não Expo Go.
+- O vidro real só existe no iOS 26 em diante. Em versões anteriores e no Android, a opção cai para sólido.
+
+**Qualidade**
+- Testes unitários são obrigatórios no `packages/core`, em especial fatura, parcelas, recorrência e saldo. Listas devem rodar bem com 20 mil lançamentos.
+- A prévia clicável é a referência de layout das 8 telas. O construtor recebe uma exportação dela junto com este documento.
+
 ## Restrições
 
 - Funcionar sem internet. Nenhum dado sai do aparelho na primeira versão.
