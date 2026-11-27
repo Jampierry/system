@@ -13,6 +13,9 @@ const config: ExpoConfig = {
     'expo-notifications',
     ['expo-image-picker', { photosPermission: 'O Lastro usa suas fotos só para anexar recibos aos lançamentos.' }],
   ],
+  // Identificadores provisórios: troque quando o nome final do app for escolhido.
+  ios: { bundleIdentifier: 'app.lastro.mobile', supportsTablet: false },
+  android: { package: 'app.lastro.mobile' },
   experiments: { typedRoutes: true },
 };
 
