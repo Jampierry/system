@@ -1,6 +1,6 @@
 # App de finanças pessoais modular: design
 
-Data: 2026-11-27. Status: rascunho para aprovação.
+Data: 2026-11-27. Status: aprovado pelo dono em 2026-11-27. O nome do app ainda não foi escolhido.
 
 Este app é novo e independente. Não usa o SGFP que está neste repositório. Quando a construção começar, ele ganha o próprio repositório.
 
@@ -55,7 +55,7 @@ O motivo exato por trás do projeto não foi dito. Fica como suposição: o dono
 - Dinheiro em centavos (inteiro), moeda BRL, formatação `pt-BR`. Datas em ISO.
 - Cada módulo exporta uma definição (`id`, rotas, item de aba, migrações, serviços), e o app monta tudo a partir de um registro de módulos. A carteira de investimentos se registra do mesmo jeito.
 - Backup: exportar e importar um arquivo JSON, para não perder dados. Exportar CSV de lançamentos.
-- Aparência: tema Sistema, Claro ou Escuro, mais uma opção **Sólido ou Liquid Glass**. O padrão é Sólido. O vidro usa `expo-blur` no iOS e cai para sólido no Android.
+- Aparência: tema Sistema, Claro ou Escuro, mais um interruptor **Sólido ou Liquid Glass** nas configurações, que o dono pediu para poder ligar em qualquer celular. O padrão é Sólido.
 
 ## Módulos da primeira versão
 
@@ -91,7 +91,7 @@ Seguem as 8 telas da prévia clicável:
 - O limite é por cartão. Cada cartão tem dia de fechamento e dia de vencimento.
 - Uma compra entra na fatura pelo dia de fechamento. Cada parcela é um lançamento próprio, com data e fatura próprias.
 - Pagar a fatura é uma transferência da conta para o cartão, para a despesa não ser contada duas vezes.
-- Compra de cartão conta nos relatórios e no orçamento na **data da compra** (ver pergunta aberta abaixo).
+- Compra de cartão conta nos relatórios e no orçamento na **data da compra** (confirmado pelo dono).
 
 **Recorrência**
 - Uma recorrência é um modelo. Ao abrir o app, ele cria os lançamentos que já venceram e os do mês seguinte, sem processo em segundo plano.
@@ -112,7 +112,7 @@ Seguem as 8 telas da prévia clicável:
 
 **Plataformas**
 - iOS 16 ou superior, Android 8 ou superior, com build de desenvolvimento (dev build), não Expo Go.
-- O vidro real só existe no iOS 26 em diante. Em versões anteriores e no Android, a opção cai para sólido.
+- Liquid Glass (decisão do dono): o interruptor funciona em qualquer celular. No iOS 26 em diante usa o vidro nativo. No iOS anterior e no Android usa uma aproximação com desfoque (`expo-blur`) e translucidez, sem a refração real. O desempenho do desfoque no Android deve ser testado em aparelhos modestos.
 
 **Qualidade**
 - Testes unitários são obrigatórios no `packages/core`, em especial fatura, parcelas, recorrência e saldo. Listas devem rodar bem com 20 mil lançamentos.
