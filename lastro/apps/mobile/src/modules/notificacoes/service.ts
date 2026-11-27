@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import {
-  BANKS, ensureDeviceId, newId, parseNotification, suggestCategory, transactions,
+  BANKS, cards, ensureDeviceId, invoiceFor, newId, parseNotification, suggestCategory, transactions,
   type BankId, type Cents, type Db, type ISODate, type ParsedNotification, type RawNotification,
 } from '@lastro/core';
 import { notificationInbox } from './schema';
@@ -83,17 +83,30 @@ export async function listInbox(db: Db): Promise<InboxItem[]> {
 }
 
 /** Cria o lançamento efetivado e liga a sugestão a ele. Apaga o texto original. */
-export async function acceptInboxItem(db: Db, id: string, input: { accountId: string; categoryId?: string }): Promise<string> {
+export async function acceptInboxItem(
+  db: Db, id: string, input: { accountId: string; categoryId?: string; cardId?: string },
+): Promise<string> {
   const row = db.select().from(notificationInbox).where(eq(notificationInbox.id, id)).get();
   if (!row || row.status !== 'new') throw new Error('Esta sugestão já foi tratada');
   const p = JSON.parse(row.parsed) as ParsedNotification;
+  // Compra no crédito entra pelo cartão (fatura certa) e não sai da conta antes de pagar a fatura.
+  let cardFields: { cardId: string; invoiceRef: string } | undefined;
+  if (p.kind === 'expense' && p.method === 'credit') {
+    if (!input.cardId) throw new Error('Escolha o cartão desta compra no crédito');
+    const card = db.select().from(cards).where(eq(cards.id, input.cardId)).get();
+    if (!card) throw new Error('Cartão não encontrado');
+    cardFields = {
+      cardId: card.id,
+      invoiceRef: invoiceFor(p.date, { closingDay: card.closingDay, dueDay: card.dueDay, limit: card.limitCents }).ref,
+    };
+  }
   const categoryId = input.categoryId ?? (p.merchant ? suggestCategory(p.merchant, categoryHistory(db)) : null) ?? undefined;
   const txId = newId();
   db.transaction((tx) => {
     tx.insert(transactions)
       .values({
         id: txId, deviceId: ensureDeviceId(db), kind: p.kind, status: 'effective', amount: p.amount, date: p.date,
-        accountId: input.accountId, categoryId: categoryId ?? null, description: p.merchant ?? null,
+        accountId: input.accountId, categoryId: categoryId ?? null, description: p.merchant ?? null, ...cardFields,
       })
       .run();
     tx.update(notificationInbox).set({ status: 'accepted', transactionId: txId, rawText: '' }).where(eq(notificationInbox.id, id)).run();

@@ -29,10 +29,15 @@ export type Installment = { index: number; amount: Cents; date: ISODate; invoice
 
 export function buildInstallments(input: InstallmentInput): Installment[] {
   const amounts = splitInstallments(input.total, input.n);
-  return amounts.map((amount, i) => {
-    const date = addMonthsClamped(input.purchase, i);
-    return { index: i + 1, amount, date, invoiceRef: invoiceFor(date, input.card).ref };
-  });
+  // A fatura da primeira parcela define a sequência: uma parcela por fatura, mês a mês,
+  // mesmo que a data da parcela seja ajustada ao fim de um mês curto.
+  const first = invoiceFor(input.purchase, input.card).ref;
+  return amounts.map((amount, i) => ({
+    index: i + 1,
+    amount,
+    date: addMonthsClamped(input.purchase, i),
+    invoiceRef: addMonthsClamped(`${first}-01`, i).slice(0, 7),
+  }));
 }
 
 export function limitUsed(invoiceTotals: Cents[]): Cents {

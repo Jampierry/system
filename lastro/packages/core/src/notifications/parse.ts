@@ -15,12 +15,26 @@ export type ParsedNotification = {
   fingerprint: string;
 };
 
-/** Notificações que não são transações: promoção, segurança, acesso e fatura. */
-const NOT_A_TRANSACTION =
-  /ganhe|cashback|oferta|aproveite|desconto|promo[cç][aã]o|c[oó]digo|token|senha|novo acesso|acesso [àa] sua conta|login|sua fatura|fatura (fechou|fechada|dispon|vence|atrasad)|limite dispon/i;
+/**
+ * Notificações que não são transações: promoção, segurança, acesso, fatura e compra que não aconteceu.
+ * Padrões específicos de propósito: "limite disponível", "cashback" e "código da transação" aparecem
+ * dentro de notificações de compra de verdade e não podem descartá-las.
+ */
+const NOT_A_TRANSACTION = new RegExp(
+  [
+    'ganhe', 'oferta', 'aproveite', 'desconto', 'promo[cç][aã]o',
+    'c[oó]digo de seguran[cç]a', 'seu c[oó]digo', 'c[oó]digo de verifica', 'token', 'senha',
+    'novo acesso', 'acesso [àa] sua conta', 'login',
+    'sua fatura (fechou|vence|est[aá])', 'fatura (fechou|fechada|dispon|vence|atrasad|paga)',
+    'pagamento.{0,40}fatura', 'fatura.{0,40}pagamento',
+    'negad[oa]', 'recusad[oa]', 'n[aã]o aprovad[oa]', 'cancelad[oa]',
+  ].join('|'),
+  'i',
+);
 
-const AMOUNT = /R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/;
-const INCOME = /voc[eê] recebeu|pix recebido|transfer[eê]ncia recebida|ted recebida|dep[oó]sito recebido/i;
+// Número inteiro, com milhar (1.234,56), com vírgula (12,50) ou com ponto decimal (12.50). Nunca corta no meio.
+const AMOUNT = /R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}|\d+\.\d{1,2}|\d+)(?![.,]?\d)/;
+const INCOME = /voc[eê] recebeu|pix recebido|transfer[eê]ncia recebida|ted recebida|dep[oó]sito recebido|estorno|reembolso/i;
 const EXPENSE = /pix enviado|voc[eê] enviou|transfer[eê]ncia enviada|ted enviada|compra|pagamento|saque|d[eé]bito em conta|boleto pago/i;
 
 const clean = (s: string) => s.replace(/^[\s:,-]+|[\s.,]+$/g, '').trim();
@@ -52,7 +66,8 @@ export function parseNotification(raw: RawNotification): ParsedNotification | nu
   if (NOT_A_TRANSACTION.test(text)) return null;
   const found = AMOUNT.exec(text);
   if (!found?.[1]) return null;
-  const amount = parseBRL(found[1]);
+  const digits = /^\d+\.\d{1,2}$/.test(found[1]) ? found[1].replace('.', ',') : found[1];
+  const amount = parseBRL(digits);
   if (amount <= 0) return null;
 
   const kind = INCOME.test(text) ? 'income' : EXPENSE.test(text) ? 'expense' : null;

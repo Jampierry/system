@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 import { isNull } from 'drizzle-orm';
 import { accounts, categories, todayLocal, type Tx } from '@lastro/core';
@@ -14,6 +15,7 @@ type Filter = 'all' | 'income' | 'expense';
 
 export default function Lancamentos() {
   const { palette } = useTheme();
+  const router = useRouter();
   const today = todayLocal(new Date());
   const [month, setMonth] = useState(today.slice(0, 7));
   const [filter, setFilter] = useState<Filter>('all');
@@ -54,6 +56,7 @@ export default function Lancamentos() {
                 key={t.id}
                 title={title(t)}
                 subtitle={sub(t)}
+                onPress={() => router.push(`/lancamento/${t.id}` as never)}
                 trailing={
                   <Money
                     value={t.kind === 'expense' ? -t.amount : t.amount}

@@ -94,6 +94,22 @@ describe('arquivo ruim não altera nada', () => {
   });
 });
 
+describe('datas inválidas no arquivo', () => {
+  const bad: Array<[string, (b: any) => void]> = [
+    ['updatedAt que não é data', (b) => { b.tables.transactions[0].updatedAt = 'zzz'; }],
+    ['data do lançamento fora do formato', (b) => { b.tables.transactions[0].date = '27/11/2026'; }],
+    ['deletedAt que não é data', (b) => { b.tables.transactions[1].deletedAt = 'ontem'; }],
+  ];
+  it.each(bad)('%s lança erro e não altera nada', async (_n, mutate) => {
+    const { json } = await buildBackup(populate());
+    const broken = JSON.parse(json);
+    mutate(broken);
+    const dst = createTestDb();
+    await expect(applyImport(dst, JSON.stringify(broken))).rejects.toThrow();
+    expect(dst.select().from(accounts).all()).toHaveLength(0);
+  });
+});
+
 describe('versões antigas', () => {
   it('um arquivo schemaVersion 1 continua importável', async () => {
     const { json } = await buildBackup(populate());

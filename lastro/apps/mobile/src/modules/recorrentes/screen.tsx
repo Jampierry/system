@@ -7,7 +7,7 @@ import { Field } from '../../components/Field';
 import { Screen } from '../../components/Screen';
 import { useBump, useDb, useQuery } from '../../data/DbProvider';
 import { listAccountsWithBalance } from '../contas/service';
-import { createRecurrence, listRecurrences, materializeDue } from './service';
+import { createRecurrence, endRecurrence, listRecurrences, materializeDue } from './service';
 
 export default function Recorrentes() {
   const { palette } = useTheme();
@@ -35,7 +35,14 @@ export default function Recorrentes() {
       <Card>
         {data?.rules.length ? data.rules.map((r) => (
           <ListRow key={r.id} title={r.description ?? 'Lançamento'} subtitle={`${r.every === 'month' ? 'Todo mês' : 'Toda semana'} desde ${r.start.split('-').reverse().join('/')}`}
-            trailing={<Text style={{ color: r.kind === 'income' ? palette.income : palette.expense, fontFamily: fonts.semibold, fontVariant: ['tabular-nums'] }}>{formatBRL(r.amount)}</Text>} />
+            trailing={
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <Text style={{ color: r.kind === 'income' ? palette.income : palette.expense, fontFamily: fonts.semibold, fontVariant: ['tabular-nums'] }}>{formatBRL(r.amount)}</Text>
+                {r.end ? <Text style={{ color: palette.textSecondary, fontFamily: fonts.regular, fontSize: 12 }}>Encerrada</Text> : (
+                  <Chip label="Encerrar" onPress={async () => { await endRecurrence(db, r.id, todayLocal(new Date())); bump(); }} />
+                )}
+              </View>
+            } />
         )) : <Text style={{ color: palette.textSecondary, fontFamily: fonts.regular, fontSize: 14 }}>Nenhuma recorrência ainda.</Text>}
       </Card>
       <Card>

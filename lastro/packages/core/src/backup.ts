@@ -62,6 +62,13 @@ function parse(json: string): BackupFile {
   return upgradeBackup(d as BackupFile);
 }
 
+const ISO_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Campos de data: um valor torto venceria a comparação de `updatedAt` ou sumiria das consultas por mês. */
+const FORMATS: Record<string, RegExp> = {
+  updatedAt: ISO_STAMP, deletedAt: ISO_STAMP, date: ISO_DAY, start: ISO_DAY, end: ISO_DAY, deadline: ISO_DAY,
+};
+
 /** Confere tipos e campos obrigatórios e devolve só as colunas conhecidas. */
 function cleanRow(name: TableName, row: unknown): Raw {
   if (!row || typeof row !== 'object') throw new Error(`Linha inválida em ${name}`);
@@ -75,6 +82,7 @@ function cleanRow(name: TableName, row: unknown): Raw {
       if (v === null) clean[key] = null;
       continue;
     }
+    if (typeof v === 'string' && FORMATS[key] && !FORMATS[key]!.test(v)) throw new Error(`Campo ${key} com formato inválido em ${name}`);
     const type = col.dataType;
     if (type === 'number' && !Number.isInteger(v)) throw new Error(`Campo ${key} inválido em ${name}`);
     if (type === 'string' && typeof v !== 'string') throw new Error(`Campo ${key} inválido em ${name}`);

@@ -74,3 +74,7 @@ export async function listByDay(
   }
   return groups;
 }
+
+export async function getTransaction(db: Db, id: string): Promise<Tx | undefined> {
+  return db.select().from(transactions).where(and(eq(transactions.id, id), isNull(transactions.deletedAt))).get();
+}

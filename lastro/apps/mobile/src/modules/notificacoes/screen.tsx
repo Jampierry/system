@@ -8,6 +8,7 @@ import { Screen } from '../../components/Screen';
 import { useBump, useDb, useQuery } from '../../data/DbProvider';
 import { listAccountsWithBalance } from '../contas/service';
 import { listCategories } from '../categorias/service';
+import { listCards } from '../contas/service';
 import { syncCapture } from './capture';
 import { acceptInboxItem, ignoreInboxItem, importFromText, listInbox } from './service';
 
@@ -21,11 +22,12 @@ export default function CaixaDeEntrada() {
     items: await listInbox(d),
     accs: await listAccountsWithBalance(d),
     cats: await listCategories(d),
+    cards: await listCards(d),
     enabled: NotificationListener.isEnabled(),
   }));
   const [pasted, setPasted] = useState('');
   const [bank, setBank] = useState<BankId>();
-  const [chosen, setChosen] = useState<Record<string, { accountId?: string; categoryId?: string }>>({});
+  const [chosen, setChosen] = useState<Record<string, { accountId?: string; categoryId?: string; cardId?: string }>>({});
   const [message, setMessage] = useState<string>();
 
   const attempt = async (fn: () => Promise<void>) => {
@@ -79,6 +81,8 @@ export default function CaixaDeEntrada() {
         const pick = chosen[i.id] ?? {};
         const accountId = pick.accountId ?? data.accs[0]?.id;
         const categoryId = pick.categoryId ?? i.suggestedCategoryId ?? undefined;
+        const credit = i.kind === 'expense' && i.method === 'credit';
+        const cardId = pick.cardId ?? data.cards[0]?.id;
         return (
           <Card key={i.id}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -91,7 +95,16 @@ export default function CaixaDeEntrada() {
               </Text>
             </View>
             {i.possibleDuplicate ? <Text style={{ color: palette.expense, fontFamily: fonts.medium, fontSize: 12 }}>Parece um lançamento que você já fez.</Text> : null}
-            <Text style={muted}>Conta</Text>
+            {credit ? (
+              <>
+                <Text style={muted}>Cartão (compra no crédito: entra na fatura, não sai da conta)</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {data.cards.length === 0 ? <Text style={muted}>Cadastre um cartão em Cartões.</Text> : null}
+                  {data.cards.map((c) => <Chip key={c.id} label={c.name} on={cardId === c.id} onPress={() => setChosen({ ...chosen, [i.id]: { ...pick, cardId: c.id } })} />)}
+                </View>
+              </>
+            ) : null}
+            <Text style={muted}>{credit ? 'Conta que paga a fatura' : 'Conta'}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {data.accs.map((a) => <Chip key={a.id} label={a.name} on={accountId === a.id} onPress={() => setChosen({ ...chosen, [i.id]: { ...pick, accountId: a.id } })} />)}
             </View>
@@ -103,7 +116,7 @@ export default function CaixaDeEntrada() {
               <View style={{ flex: 1 }}>
                 <Button label="Aceitar" onPress={() => attempt(async () => {
                   if (!accountId) throw new Error('Cadastre uma conta antes, em Mais, Contas.');
-                  await acceptInboxItem(db, i.id, { accountId, ...(categoryId ? { categoryId } : {}) });
+                  await acceptInboxItem(db, i.id, { accountId, ...(categoryId ? { categoryId } : {}), ...(credit && cardId ? { cardId } : {}) });
                 })} />
               </View>
               <View style={{ flex: 1 }}>

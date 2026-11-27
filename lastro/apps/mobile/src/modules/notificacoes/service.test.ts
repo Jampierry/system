@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDb } from '@lastro/core/test-db';
 import { transactions, type RawNotification } from '@lastro/core';
-import { createAccount } from '../contas/service';
+import { accountBalance } from '@lastro/core';
+import { createAccount, createCard } from '../contas/service';
 import { createTransaction } from '../lancamentos/service';
 import { notificacoesMigrations } from './schema';
 import { acceptInboxItem, ignoreInboxItem, importFromQueue, importFromText, listInbox } from './service';
@@ -53,7 +54,7 @@ describe('importar da fila', () => {
 describe('aceitar e ignorar', () => {
   it('aceitar cria o lançamento efetivado, liga a sugestão e apaga o texto original', async () => {
     const { db, accountId } = await setup();
-    await importFromQueue(db, [compra()]);
+    await importFromQueue(db, [compra({ title: 'Compra no débito', text: 'Compra no débito de R$ 48,90 em PADARIA CENTRAL.' })]);
     const [item] = await listInbox(db);
     const txId = await acceptInboxItem(db, item!.id, { accountId });
     const tx = db.select().from(transactions).get();
@@ -82,6 +83,27 @@ describe('aceitar e ignorar', () => {
     await createTransaction(db, { kind: 'expense', amount: 3000, date: '2026-11-10', accountId, categoryId: 'cat-rest', description: 'PADARIA CENTRAL' });
     await importFromQueue(db, [compra()]);
     expect((await listInbox(db))[0]?.suggestedCategoryId).toBe('cat-rest');
+  });
+});
+
+describe('compra no crédito vem pelo cartão, não pela conta', () => {
+  it('aceitar compra no crédito sem escolher o cartão é recusado', async () => {
+    const { db, accountId } = await setup();
+    await importFromQueue(db, [compra()]);
+    const [item] = await listInbox(db);
+    expect(item?.method).toBe('credit');
+    await expect(acceptInboxItem(db, item!.id, { accountId })).rejects.toThrow(/cart[aã]o/i);
+    expect(db.select().from(transactions).all()).toHaveLength(0);
+  });
+  it('com o cartão, cria a compra na fatura certa e o saldo da conta não muda', async () => {
+    const { db, accountId } = await setup();
+    const cardId = await createCard(db, { name: 'Nubank', closingDay: 3, dueDay: 10, limit: 600000 });
+    await importFromQueue(db, [compra()]);
+    const [item] = await listInbox(db);
+    await acceptInboxItem(db, item!.id, { accountId, cardId });
+    const tx = db.select().from(transactions).get();
+    expect(tx).toMatchObject({ cardId, invoiceRef: '2026-12', amount: 4890, kind: 'expense' });
+    expect(accountBalance(0, db.select().from(transactions).all(), accountId)).toBe(0);
   });
 });
 

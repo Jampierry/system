@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDb } from '@lastro/core/test-db';
 import { accounts, categories, newId } from '@lastro/core';
-import { createTransaction, deleteTransaction, listByDay, updateTransaction } from './service';
+import { createTransaction, deleteTransaction, getTransaction, listByDay, updateTransaction } from './service';
 
 async function setup() {
   const db = createTestDb();
@@ -58,5 +58,14 @@ describe('lançamentos', () => {
     await expect(createTransaction(db, { kind: 'expense', amount: 0, date: '2026-11-02', accountId })).rejects.toThrow();
     await expect(createTransaction(db, { kind: 'expense', amount: -5, date: '2026-11-02', accountId })).rejects.toThrow();
     await expect(createTransaction(db, { kind: 'expense', amount: 5, date: '27/11/2026', accountId })).rejects.toThrow();
+  });
+
+  it('lê um lançamento pelo id e devolve undefined para excluído ou inexistente', async () => {
+    const { db, accountId } = await setup();
+    const id = await createTransaction(db, { kind: 'expense', amount: 4890, date: '2026-11-27', accountId, description: 'Padaria' });
+    expect(await getTransaction(db, id)).toMatchObject({ id, amount: 4890, description: 'Padaria' });
+    await deleteTransaction(db, id);
+    expect(await getTransaction(db, id)).toBeUndefined();
+    expect(await getTransaction(db, 'nao-existe')).toBeUndefined();
   });
 });

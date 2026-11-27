@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, lte } from 'drizzle-orm';
 import {
   dueOccurrences, ensureDeviceId, newId, recurrences, scopeTargets, softDelete, transactions,
   type Cents, type Db, type ISODate, type Recurrence,
@@ -46,7 +46,22 @@ export async function materializeDue(db: Db, today: ISODate): Promise<number> {
       created += 1;
     }
   }
+  // Quando a data chega, a ocorrência pendente vira efetivada e passa a valer no saldo.
+  db.update(transactions)
+    .set({ status: 'effective' })
+    .where(and(isNotNull(transactions.recurrenceId), eq(transactions.status, 'pending'), lte(transactions.date, today), isNull(transactions.deletedAt)))
+    .run();
   return created;
+}
+
+/** Encerra a regra hoje: nada novo é gerado e as ocorrências futuras ainda pendentes são excluídas. */
+export async function endRecurrence(db: Db, recurrenceId: string, today: ISODate): Promise<void> {
+  db.update(recurrences).set({ end: today }).where(eq(recurrences.id, recurrenceId)).run();
+  const future = db
+    .select().from(transactions)
+    .where(and(eq(transactions.recurrenceId, recurrenceId), eq(transactions.status, 'pending'), gt(transactions.date, today), isNull(transactions.deletedAt)))
+    .all();
+  for (const t of future) softDelete(db, transactions, t.id);
 }
 
 function dayBefore(d: ISODate): ISODate {

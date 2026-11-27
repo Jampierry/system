@@ -45,6 +45,17 @@ describe('buildInstallments', () => {
   });
 });
 
+describe('parcelas e faturas em meses curtos', () => {
+  it('fechamento 30, compra em 31/03 em 3x: uma parcela por fatura, sem pular maio', () => {
+    const parts = buildInstallments({ total: 30000, n: 3, purchase: '2027-03-31', card: card(30, 10) });
+    expect(parts.map((p) => p.invoiceRef)).toEqual(['2027-04', '2027-05', '2027-06']);
+  });
+  it('fechamento 29, compra em 31/01 em 3x: faturas consecutivas', () => {
+    const parts = buildInstallments({ total: 30000, n: 3, purchase: '2027-01-31', card: card(29, 10) });
+    expect(parts.map((p) => p.invoiceRef)).toEqual(['2027-02', '2027-03', '2027-04']);
+  });
+});
+
 describe('limitUsed', () => {
   it('soma as faturas em aberto', () => {
     expect(limitUsed([124000, 50000])).toBe(174000);

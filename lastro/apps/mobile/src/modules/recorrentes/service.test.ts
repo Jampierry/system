@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createTestDb } from '@lastro/core/test-db';
 import { transactions } from '@lastro/core';
 import { createAccount } from '../contas/service';
-import { createRecurrence, deleteOccurrence, materializeDue } from './service';
+import { createRecurrence, deleteOccurrence, endRecurrence, materializeDue } from './service';
 
 async function setup() {
   const db = createTestDb();
@@ -47,6 +47,22 @@ describe('recorrência', () => {
     const feb = rows().find((r) => r.date === '2026-02-28')!;
     await deleteOccurrence(db, feb.id, 'following');
     await materializeDue(db, '2026-06-10');
+    expect(rows().filter((r) => !r.deletedAt).map((r) => r.date)).toEqual(['2026-01-31']);
+  });
+  it('quando a data chega, a ocorrência pendente vira efetivada e entra no saldo', async () => {
+    const { db, rows } = await setup();
+    await materializeDue(db, '2026-02-10');
+    expect(rows().find((r) => r.date === '2026-02-28')?.status).toBe('pending');
+    await materializeDue(db, '2026-03-01');
+    const byDate = Object.fromEntries(rows().map((r) => [r.date, r.status]));
+    expect(byDate['2026-02-28']).toBe('effective');
+    expect(byDate['2026-03-31']).toBe('pending');
+  });
+  it('encerrar a regra remove as ocorrências futuras pendentes e não gera mais nada', async () => {
+    const { db, recurrenceId, rows } = await setup();
+    await materializeDue(db, '2026-02-10');
+    await endRecurrence(db, recurrenceId, '2026-02-10');
+    await materializeDue(db, '2026-08-01');
     expect(rows().filter((r) => !r.deletedAt).map((r) => r.date)).toEqual(['2026-01-31']);
   });
 });
