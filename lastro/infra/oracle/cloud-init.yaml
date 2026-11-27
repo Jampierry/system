@@ -1,0 +1,42 @@
+#cloud-config
+# Roda uma vez, no primeiro boot. Prepara o servidor do futuro backend de sincronização do Lastro.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - fail2ban
+  - iptables-persistent
+  - unattended-upgrades
+  - openssl
+
+write_files:
+  - path: /opt/lastro/docker-compose.yml
+    permissions: "0644"
+    content: |
+      # Só o PostgreSQL por enquanto. Ele escuta apenas em 127.0.0.1: não é acessível pela internet.
+      # A API do Lastro e o proxy HTTPS entram aqui quando o backend existir.
+      services:
+        db:
+          image: postgres:16
+          restart: unless-stopped
+          env_file: .env
+          environment:
+            POSTGRES_USER: lastro
+            POSTGRES_DB: lastro
+          ports:
+            - "127.0.0.1:5432:5432"
+          volumes:
+            - /opt/lastro/pgdata:/var/lib/postgresql/data
+
+runcmd:
+  # Senha do banco gerada aqui, guardada só em /opt/lastro/.env (leitura só do root).
+  - [ bash, -c, "umask 077; [ -f /opt/lastro/.env ] || echo \"POSTGRES_PASSWORD=$(openssl rand -hex 24)\" > /opt/lastro/.env" ]
+  # As imagens da Oracle já bloqueiam tudo no iptables. Abre só 80 e 443 (o SSH já vem liberado).
+  - [ bash, -c, "iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT" ]
+  - [ bash, -c, "iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT" ]
+  - [ netfilter-persistent, save ]
+  - [ systemctl, enable, --now, docker ]
+  - [ systemctl, enable, --now, fail2ban ]
+  - [ usermod, -aG, docker, ubuntu ]
+  - [ bash, -c, "cd /opt/lastro && docker compose up -d" ]

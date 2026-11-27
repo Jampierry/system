@@ -1,0 +1,8 @@
+# Copie para terraform.tfvars e preencha. O terraform.tfvars NÃO vai para o Git.
+tenancy_ocid     = "ocid1.tenancy.oc1..xxxxxxxx"
+user_ocid        = "ocid1.user.oc1..xxxxxxxx"
+fingerprint      = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+private_key_path = "~/.oci/oci_api_key.pem"
+region           = "sa-saopaulo-1" # a região escolhida ao criar a conta
+ssh_public_key   = "ssh-ed25519 AAAA... voce@computador"
+ssh_allowed_cidr = "0.0.0.0/0"     # melhor: "SEU.IP.AQUI/32"
