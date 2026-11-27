@@ -12,3 +12,4 @@ export * from './balance';
 export * from './budget';
 export * from './reports';
 export * from './recurrence';
+export * from './db/device';

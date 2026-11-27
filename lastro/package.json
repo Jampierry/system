@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "test": "pnpm --filter @lastro/core test && pnpm --filter @lastro/ui test",
+    "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "mobile": "pnpm --filter @lastro/mobile start"
   }
