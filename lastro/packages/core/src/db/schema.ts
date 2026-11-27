@@ -3,7 +3,7 @@ import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 const now = () => new Date().toISOString();
 
 /** Campos que toda tabela tem, para a sincronização futura. */
-const sync = () => ({
+export const syncColumns = () => ({
   id: text('id').primaryKey(),
   updatedAt: text('updated_at').notNull().$defaultFn(now).$onUpdateFn(now),
   deletedAt: text('deleted_at'),
@@ -11,14 +11,14 @@ const sync = () => ({
 });
 
 export const accounts = sqliteTable('accounts', {
-  ...sync(),
+  ...syncColumns(),
   name: text('name').notNull(),
   type: text('type', { enum: ['corrente', 'carteira', 'poupanca'] }).notNull(),
   initialBalance: integer('initial_balance').notNull().default(0),
 });
 
 export const cards = sqliteTable('cards', {
-  ...sync(),
+  ...syncColumns(),
   name: text('name').notNull(),
   closingDay: integer('closing_day').notNull(),
   dueDay: integer('due_day').notNull(),
@@ -26,7 +26,7 @@ export const cards = sqliteTable('cards', {
 });
 
 export const categories = sqliteTable('categories', {
-  ...sync(),
+  ...syncColumns(),
   name: text('name').notNull(),
   icon: text('icon').notNull(),
   color: text('color').notNull(),
@@ -36,7 +36,7 @@ export const categories = sqliteTable('categories', {
 export const transactions = sqliteTable(
   'transactions',
   {
-    ...sync(),
+    ...syncColumns(),
     kind: text('kind', { enum: ['expense', 'income', 'transfer'] }).notNull(),
     status: text('status', { enum: ['effective', 'pending'] }).notNull().default('effective'),
     amount: integer('amount').notNull(),
@@ -56,7 +56,7 @@ export const transactions = sqliteTable(
 );
 
 export const recurrences = sqliteTable('recurrences', {
-  ...sync(),
+  ...syncColumns(),
   kind: text('kind', { enum: ['expense', 'income'] }).notNull(),
   amount: integer('amount').notNull(),
   description: text('description'),
@@ -68,33 +68,33 @@ export const recurrences = sqliteTable('recurrences', {
 });
 
 export const budgets = sqliteTable('budgets', {
-  ...sync(),
+  ...syncColumns(),
   categoryId: text('category_id').notNull(),
   limitCents: integer('limit_cents').notNull(),
 });
 
 export const goals = sqliteTable('goals', {
-  ...sync(),
+  ...syncColumns(),
   name: text('name').notNull(),
   targetCents: integer('target_cents').notNull(),
   deadline: text('deadline'),
 });
 
 export const goalContributions = sqliteTable('goal_contributions', {
-  ...sync(),
+  ...syncColumns(),
   goalId: text('goal_id').notNull(),
   amount: integer('amount').notNull(),
   date: text('date').notNull(),
 });
 
 export const attachments = sqliteTable('attachments', {
-  ...sync(),
+  ...syncColumns(),
   transactionId: text('transaction_id').notNull(),
   path: text('path').notNull(),
 });
 
 export const settings = sqliteTable('settings', {
-  ...sync(),
+  ...syncColumns(),
   value: text('value').notNull(),
 });
 

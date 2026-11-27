@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- O usuário libera o acesso a notificações nas configurações do sistema. Só pacotes de bancos são guardados. -->
+    <service
+      android:name="expo.modules.notificationlistener.NotificationCaptureService"
+      android:exported="true"
+      android:label="Lastro"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

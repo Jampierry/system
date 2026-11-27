@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -9,6 +10,7 @@ import { DbProvider, useBump, useDb, useQuery } from '../src/data/DbProvider';
 import { registry } from '../src/modules';
 import { getAppearance } from '../src/modules/configuracoes/settings';
 import { materializeDue } from '../src/modules/recorrentes/service';
+import { syncCapture } from '../src/modules/notificacoes/capture';
 
 /** Ao abrir: cria dados iniciais dos módulos e as recorrências que já venceram. */
 function Startup() {
@@ -18,8 +20,14 @@ function Startup() {
     (async () => {
       for (const m of registry.all()) await m.seed?.(db);
       await materializeDue(db, todayLocal(new Date()));
+      await syncCapture(db);
       bump();
     })();
+    // Ao voltar para o app, busca o que chegou de notificações enquanto ele estava fechado.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncCapture(db).then((n) => n > 0 && bump());
+    });
+    return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db]);
   return null;

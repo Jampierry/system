@@ -2,16 +2,19 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, Icon, ListRow, fonts, useTheme, type IconName } from '@lastro/ui';
 import { Screen } from '../../components/Screen';
+import { useQuery } from '../../data/DbProvider';
+import { inboxCount } from '../notificacoes/service';
 import { registry } from '..';
 
 const ITEMS: Array<[id: string, icon: IconName]> = [
-  ['contas', 'bank'], ['orcamento', 'clock'], ['relatorios', 'chart'], ['metas', 'target'],
+  ['contas', 'bank'], ['notificacoes', 'inbox'], ['orcamento', 'clock'], ['relatorios', 'chart'], ['metas', 'target'],
   ['recorrentes', 'repeat'], ['categorias', 'tag'], ['configuracoes', 'settings'],
 ];
 
 export default function Mais() {
   const { palette } = useTheme();
   const router = useRouter();
+  const pending = useQuery((d) => inboxCount(d)) ?? 0;
   const soon = registry.all().filter((m) => m.comingSoon);
   const badge = (name: IconName) => (
     <View style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.track }}>
@@ -25,6 +28,7 @@ export default function Mais() {
           <ListRow
             key={id}
             title={registry.get(id)?.title ?? id}
+            subtitle={id === 'notificacoes' && pending > 0 ? `${pending} sugestão(ões) esperando` : undefined}
             leading={badge(icon)}
             trailing={<Icon name="chevron-right" size={18} color={palette.textSecondary} />}
             onPress={() => router.push(`/${id}` as never)}

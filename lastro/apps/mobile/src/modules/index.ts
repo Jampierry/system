@@ -12,10 +12,11 @@ import { recorrentesModule } from './recorrentes/module';
 import { categoriasModule } from './categorias/module';
 import { configuracoesModule } from './configuracoes/module';
 import { investimentosModule } from './investimentos/module';
+import { notificacoesModule } from './notificacoes/module';
 
 /** Todos os módulos do app. Para acrescentar um módulo, registre-o aqui. */
 export const registry = registerModules([
   inicioModule, lancamentosModule, cartoesModule, maisModule,
   novoModule, contasModule, orcamentoModule, relatoriosModule, metasModule,
-  recorrentesModule, categoriasModule, configuracoesModule, investimentosModule,
+  recorrentesModule, categoriasModule, configuracoesModule, investimentosModule, notificacoesModule,
 ]);
