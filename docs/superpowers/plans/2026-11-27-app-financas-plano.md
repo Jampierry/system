@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-27-app-financas-design.md`. Prévia de layout das telas: https://claude.ai/artifact/7Eu2z6gHw76cHQRi89BXKc (direções) e https://claude.ai/artifact/XuCSJXQBz48DQHrDJzfeNY (8 telas clicáveis, ainda no verde antigo; só o layout vale, as cores são as do Cobalto).
 
-O app ganha repositório próprio. Os caminhos abaixo partem da raiz desse repositório. O nome final do app ainda não foi escolhido; use o nome provisório `Bloco` no código e nos textos até a decisão.
+O app ganha repositório próprio. Os caminhos abaixo partem da raiz desse repositório. O nome do app é provisório: **Lastro**. O dono quer um nome mais criativo e sugestivo depois, então mantenha o nome em um só lugar de configuração (`apps/mobile/app.config.ts` e `packages/ui/src/brand.ts`). A marca visual aprovada continua sendo o conceito Bloco. Bancos de desenvolvimento das notificações, nesta ordem: Inter, Caixa, Nubank e C6; os demais da lista entram depois.
 
 ## Restrições globais
 
@@ -43,7 +43,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 
 ---
 
-### Tarefa 1: Monorepo e esqueleto do app
+### Task 1: Monorepo e esqueleto do app
 
 **Arquivos:**
 - Criar: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`
@@ -60,7 +60,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 5: confirmar que o dev build abre no simulador** com `pnpm mobile`.
 - [ ] **Passo 6: commit** `chore: monorepo e esqueleto do app`.
 
-### Tarefa 2: Dinheiro e datas
+### Task 2: Dinheiro e datas
 
 **Arquivos:**
 - Criar: `packages/core/src/money.ts`, `packages/core/src/dates.ts`
@@ -83,7 +83,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): dinheiro e datas`.
 
-### Tarefa 3: Banco de dados e esquema
+### Task 3: Banco de dados e esquema
 
 **Arquivos:**
 - Criar: `packages/core/src/db/schema.ts`, `packages/core/src/db/types.ts`, `packages/core/src/db/test-db.ts`
@@ -101,7 +101,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): esquema do banco`.
 
-### Tarefa 4: Registro de módulos
+### Task 4: Registro de módulos
 
 **Arquivos:**
 - Criar: `packages/core/src/modules/registry.ts`
@@ -117,7 +117,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): registro de módulos`.
 
-### Tarefa 5: Cartão de crédito, fatura e parcelas
+### Task 5: Cartão de crédito, fatura e parcelas
 
 **Arquivos:**
 - Criar: `packages/core/src/cards.ts`
@@ -141,7 +141,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): fatura, parcelas e pagamento do cartão`.
 
-### Tarefa 6: Saldos, orçamento, metas e relatórios
+### Task 6: Saldos, orçamento, metas e relatórios
 
 **Arquivos:**
 - Criar: `packages/core/src/balance.ts`, `packages/core/src/budget.ts`, `packages/core/src/reports.ts`
@@ -165,7 +165,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): saldos, orçamento e relatórios`.
 
-### Tarefa 7: Recorrência
+### Task 7: Recorrência
 
 **Arquivos:**
 - Criar: `packages/core/src/recurrence.ts`
@@ -182,7 +182,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): recorrência`.
 
-### Tarefa 8: Tokens, tema e componentes base
+### Task 8: Tokens, tema e componentes base
 
 **Arquivos:**
 - Criar: `packages/ui/src/tokens.ts`, `packages/ui/src/ThemeProvider.tsx`, `packages/ui/src/components/` (`Card`, `HeroCard`, `ProgressBar`, `Money`, `ListRow`, `Button`, `TabBar`)
@@ -199,7 +199,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(ui): tokens Cobalto, tema e componentes base`.
 
-### Tarefa 9: Liquid Glass
+### Task 9: Liquid Glass
 
 **Arquivos:**
 - Criar: `packages/ui/src/glass.ts`, `packages/ui/src/components/GlassSurface.tsx`
@@ -216,7 +216,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 5: medir a fluidez em um Android modesto** com a lista de lançamentos rolando e o vidro ligado. Se cair abaixo de 50 quadros por segundo, reduzir a intensidade do desfoque e anotar no README.
 - [ ] **Passo 6: commit** `feat(ui): Liquid Glass opcional`.
 
-### Tarefa 10: Casca do app e módulos Início, Lançamentos e Novo lançamento
+### Task 10: Casca do app e módulos Início, Lançamentos e Novo lançamento
 
 **Arquivos:**
 - Criar: `apps/mobile/app/_layout.tsx`, `apps/mobile/src/modules/index.ts` (registro), `apps/mobile/src/modules/inicio/`, `apps/mobile/src/modules/lancamentos/`, `apps/mobile/src/modules/novo/`
@@ -233,7 +233,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa**, e abrir no dev build para conferir as telas nos dois temas.
 - [ ] **Passo 5: commit** `feat(mobile): casca do app, início, lançamentos e novo lançamento`.
 
-### Tarefa 11: Contas e Cartões
+### Task 11: Contas e Cartões
 
 **Arquivos:**
 - Criar: `apps/mobile/src/modules/contas/`, `apps/mobile/src/modules/cartoes/`
@@ -249,7 +249,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(mobile): contas, cartões e faturas`.
 
-### Tarefa 12: Orçamento, Relatórios, Metas, Recorrentes, Categorias, Configurações e Investimentos (em breve)
+### Task 12: Orçamento, Relatórios, Metas, Recorrentes, Categorias, Configurações e Investimentos (em breve)
 
 **Arquivos:**
 - Criar: `apps/mobile/src/modules/orcamento/`, `relatorios/`, `metas/`, `recorrentes/`, `categorias/`, `configuracoes/`, `investimentos/`, `mais/`
@@ -267,7 +267,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa**, e conferir as telas nos dois temas.
 - [ ] **Passo 5: commit** `feat(mobile): orçamento, relatórios, metas, recorrentes, categorias e configurações`.
 
-### Tarefa 13: Backup, CSV e recibos
+### Task 13: Backup, CSV e recibos
 
 **Arquivos:**
 - Criar: `packages/core/src/backup.ts`, `apps/mobile/src/backup/files.ts`, `apps/mobile/src/modules/configuracoes/backup.tsx`
@@ -291,7 +291,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat: backup, CSV e recibos`.
 
-### Tarefa 14: Interpretação de notificações de bancos (núcleo)
+### Task 14: Interpretação de notificações de bancos (núcleo)
 
 **Arquivos:**
 - Criar: `packages/core/src/notifications/parse.ts`, `packages/core/src/notifications/banks.ts`, `packages/core/src/notifications/suggest.ts`
@@ -320,7 +320,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat(core): interpretar notificações de bancos`.
 
-### Tarefa 15: Captura no Android, caixa de entrada e texto colado
+### Task 15: Captura no Android, caixa de entrada e texto colado
 
 **Arquivos:**
 - Criar: `apps/mobile/modules/notification-listener/` (módulo nativo Expo em Kotlin com `NotificationListenerService`)
@@ -348,7 +348,7 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 6: rodar e confirmar que passa**, e testar em um Android real: ligar o acesso, receber uma notificação do banco com o app fechado e ver a sugestão ao abrir.
 - [ ] **Passo 7: commit** `feat(mobile): caixa de entrada de notificações de bancos`.
 
-### Tarefa 16: Desempenho e publicação
+### Task 16: Desempenho e publicação
 
 **Arquivos:**
 - Criar: `packages/core/src/perf.test.ts`, `apps/mobile/eas.json`, `README.md`

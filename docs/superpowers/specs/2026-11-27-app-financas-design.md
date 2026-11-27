@@ -1,6 +1,6 @@
 # App de finanças pessoais modular: design
 
-Data: 2026-11-27. Status: aprovado pelo dono em 2026-11-27. O nome do app ainda não foi escolhido.
+Data: 2026-11-27. Status: aprovado pelo dono em 2026-11-27. Nome provisório do app: Lastro (o dono quer um nome mais criativo depois). Notificações sempre pela caixa de entrada. Execução nativa, nesta sessão.
 
 Este app é novo e independente. Não usa o SGFP que está neste repositório. Quando a construção começar, ele ganha o próprio repositório.
 
