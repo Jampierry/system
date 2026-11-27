@@ -6,6 +6,28 @@ Cria uma máquina ARM Ampere A1 (4 núcleos, 24 GB, 100 GB de disco) com Ubuntu 
 
 **Os arquivos aqui não foram validados com o Terraform** (não há Terraform neste ambiente). Rode `terraform validate` antes do `apply`.
 
+## O jeito mais fácil: Cloud Shell da Oracle (sem chaves de API)
+
+O Cloud Shell é um terminal dentro do site da Oracle. Você já entra autenticado, o Terraform já vem instalado, e **você não precisa gerar nem copiar chave nenhuma**. Prefira um computador: no celular o terminal fica apertado.
+
+1. Entre no console (cloud.oracle.com) e clique no ícone `>_` no topo, à direita (Cloud Shell). Espere abrir.
+2. No terminal: `ssh-keygen -t ed25519` (Enter em tudo) e depois `cat ~/.ssh/id_ed25519.pub`. Copie a linha que começa com `ssh-ed25519`.
+3. Leve estes arquivos para o Cloud Shell: `git clone https://github.com/Jampierry/system.git` (o repositório é privado, então o Git pede usuário e um token de acesso do GitHub) ou use Menu do Cloud Shell > Upload e envie a pasta `infra/oracle`.
+4. `cd system/lastro/infra/oracle` e crie o arquivo de variáveis (só duas linhas, sem chaves):
+   ```
+   cat > terraform.tfvars <<'EOT'
+   ssh_public_key = "COLE-AQUI-A-LINHA-ssh-ed25519"
+   EOT
+   ```
+   A região e a tenancy o Cloud Shell já preenche sozinho (`TF_VAR_region` e `TF_VAR_tenancy_ocid`).
+5. `terraform init`, `terraform validate`, `terraform plan` e `./apply-retry.sh`.
+
+Depois me mande só a saída do `terraform plan` (sem OCIDs, se quiser) ou a mensagem de erro, se aparecer.
+
+## Alternativa: terraform no seu computador
+
+Precisa gerar a chave de API (veja a seção abaixo).
+
 ## O que só você pode fazer
 
 Eu não tenho acesso à sua conta Oracle e não devo receber suas senhas ou chaves. Tudo abaixo é feito no seu computador.

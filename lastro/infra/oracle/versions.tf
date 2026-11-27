@@ -8,10 +8,12 @@ terraform {
   }
 }
 
+# No Cloud Shell da Oracle você já está autenticado: deixe user_ocid, fingerprint e
+# private_key_path vazios. No seu computador, preencha os quatro com a chave de API.
 provider "oci" {
-  tenancy_ocid     = var.tenancy_ocid
-  user_ocid        = var.user_ocid
-  fingerprint      = var.fingerprint
-  private_key_path = var.private_key_path
   region           = var.region
+  tenancy_ocid     = var.user_ocid == "" ? null : var.tenancy_ocid
+  user_ocid        = var.user_ocid == "" ? null : var.user_ocid
+  fingerprint      = var.user_ocid == "" ? null : var.fingerprint
+  private_key_path = var.user_ocid == "" ? null : var.private_key_path
 }

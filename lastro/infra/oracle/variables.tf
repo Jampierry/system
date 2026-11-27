@@ -4,18 +4,21 @@ variable "tenancy_ocid" {
 }
 
 variable "user_ocid" {
-  description = "OCID do seu usuário (Perfil > Meu perfil)."
+  description = "OCID do seu usuário. Vazio no Cloud Shell (já autenticado)."
   type        = string
+  default     = ""
 }
 
 variable "fingerprint" {
-  description = "Fingerprint da chave de API que você gerou no console."
+  description = "Fingerprint da chave de API. Vazio no Cloud Shell."
   type        = string
+  default     = ""
 }
 
 variable "private_key_path" {
-  description = "Caminho da chave privada de API (.pem) no SEU computador. Nunca vai para o Git."
+  description = "Caminho da chave privada de API (.pem) no SEU computador. Vazio no Cloud Shell. Nunca vai para o Git."
   type        = string
+  default     = ""
 }
 
 variable "region" {
