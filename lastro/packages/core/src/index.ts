@@ -6,3 +6,4 @@ export * from './db/ids';
 export * from './db/migrate';
 export * from './db/migrations';
 export * from './db/soft-delete';
+export * from './modules/registry';
