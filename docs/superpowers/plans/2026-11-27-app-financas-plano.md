@@ -25,6 +25,7 @@ O app ganha repositório próprio. Os caminhos abaixo partem da raiz desse repos
 - Compra de cartão conta nos relatórios e no orçamento na data da compra. Pagar a fatura é uma transferência, nunca uma despesa.
 - Testes unitários obrigatórios em `packages/core`. Listas devem rodar bem com 20 mil lançamentos.
 - Liquid Glass é um interruptor nas configurações, padrão Sólido, disponível em qualquer celular.
+- Notificações de bancos: captura automática só no Android; no iOS, colar ou compartilhar o texto. Nunca vira lançamento sozinha, passa pela caixa de entrada. Interpretação só no aparelho, texto original apagado depois da decisão.
 
 ## Pontos de revisão
 
@@ -35,6 +36,10 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 3. Transferência entre contas e pagamento de fatura contados como despesa nos relatórios (Tarefa 6).
 4. Troca de fuso horário ou horário de verão mudando a data de um lançamento (Tarefa 2).
 5. Importar backup corrompido, de versão antiga ou com lançamentos repetidos: nada pode apagar dados existentes (Tarefa 13).
+6. Notificação de promoção, código de segurança ou aviso de fatura virando lançamento (Tarefa 14).
+7. A mesma notificação chegando duas vezes, ou uma compra já lançada à mão (Tarefa 14 e 15).
+8. Valor em formatos diferentes (`R$ 1.234,56`, `R$1234,56`, `R$ 0,99`) lido errado, trocando centavos por reais (Tarefa 14).
+9. Permissão de acesso a notificações revogada, ou app fechado quando a notificação chega: nada pode travar ou perder sugestões (Tarefa 15).
 
 ---
 
@@ -286,7 +291,64 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 4: rodar e confirmar que passa.**
 - [ ] **Passo 5: commit** `feat: backup, CSV e recibos`.
 
-### Tarefa 14: Desempenho e publicação
+### Tarefa 14: Interpretação de notificações de bancos (núcleo)
+
+**Arquivos:**
+- Criar: `packages/core/src/notifications/parse.ts`, `packages/core/src/notifications/banks.ts`, `packages/core/src/notifications/suggest.ts`
+- Teste: `packages/core/src/notifications/parse.test.ts`, `packages/core/src/notifications/suggest.test.ts`, fixtures em `packages/core/src/notifications/fixtures/`
+
+**Interfaces:**
+- Consome: `Cents`, `ISODate`, `parseBRL`, `todayLocal`.
+- Produz: `type BankId = 'nubank' | 'itau' | 'bradesco' | 'bb' | 'inter' | 'c6' | 'santander' | 'caixa' | 'picpay' | 'mercadopago'`
+- Produz: `BANKS: Record<BankId, { name: string; packageNames: string[] }>` (confirmar o `packageName` real de cada app, instalando-o ou pela Play Store; não inventar)
+- Produz: `type RawNotification = { packageName: string; title: string; text: string; postedAt: number }` (`postedAt` em milissegundos desde 1970)
+- Produz: `type ParsedNotification = { bankId: BankId; kind: 'expense' | 'income' | 'transfer'; amount: Cents; merchant?: string; date: ISODate; method?: 'pix' | 'debit' | 'credit' | 'ted' | 'cash'; fingerprint: string }`
+- Produz: `parseNotification(raw: RawNotification): ParsedNotification | null` (`null` quando não é uma transação)
+- Produz: `suggestCategory(merchant: string, history: Array<{ merchant: string; categoryId: string }>): string | null`
+
+- [ ] **Passo 1: escrever os testes com fixtures.** As fixtures são **exemplos inventados**, marcados no cabeçalho do arquivo como "substituir por notificações reais do dono". Cobrir:
+  - Compra no cartão de R$ 48,90 num estabelecimento vira `kind: 'expense'`, `amount: 4890`, `method: 'credit'`.
+  - Pix recebido de R$ 1.234,56 vira `income` com `amount: 123456`. `R$1234,56` e `R$ 0,99` (`amount: 99`) também são lidos certo.
+  - Pix enviado vira `expense` com `method: 'pix'`.
+  - Promoção ("Ganhe R$ 50 de cashback"), código de segurança, aviso de login e "Sua fatura fechou" devolvem `null`.
+  - Pacote que não é de banco devolve `null`.
+  - A mesma notificação duas vezes gera o mesmo `fingerprint`; mesmo valor em dias diferentes gera `fingerprint` diferente.
+  - A `date` vem do `postedAt` no horário local do aparelho (testar com `TZ=Asia/Tokyo` e `TZ=America/Sao_Paulo`).
+  - `suggestCategory('PADARIA CENTRAL', histórico)` devolve a categoria mais usada para estabelecimentos parecidos e `null` quando não há histórico.
+- [ ] **Passo 2: rodar e confirmar que falha.**
+- [ ] **Passo 3: implementar** `parseNotification` com um conjunto de regras por banco (padrões de texto), sem ponto flutuante nos valores, e `suggestCategory` por semelhança simples do nome do estabelecimento.
+- [ ] **Passo 4: rodar e confirmar que passa.**
+- [ ] **Passo 5: commit** `feat(core): interpretar notificações de bancos`.
+
+### Tarefa 15: Captura no Android, caixa de entrada e texto colado
+
+**Arquivos:**
+- Criar: `apps/mobile/modules/notification-listener/` (módulo nativo Expo em Kotlin com `NotificationListenerService`)
+- Criar: `apps/mobile/src/modules/notificacoes/` (definição do módulo, migração da tabela `notification_inbox`, serviço, telas)
+- Modificar: `apps/mobile/src/modules/mais/` (entrada "Caixa de entrada" com contador)
+- Teste: `apps/mobile/src/modules/notificacoes/service.test.ts`
+
+**Interfaces:**
+- Consome: `parseNotification`, `suggestCategory`, `createTransaction` (Tarefa 10), `registerModules`.
+- Produz no módulo nativo: `NotificationListener.isEnabled(): Promise<boolean>`, `NotificationListener.openSettings(): Promise<void>`, `NotificationListener.drainQueue(): Promise<RawNotification[]>`. O serviço nativo descarta, antes de guardar, toda notificação cujo pacote não esteja em `BANKS`, e guarda a fila em armazenamento próprio para não perder nada com o app fechado.
+- Produz: tabela `notification_inbox` (`id`, `bankId`, `parsed` em JSON, `rawText`, `status: 'new' | 'accepted' | 'ignored'`, `transactionId`, `possibleDuplicate`) com os campos de sincronização das Restrições globais.
+- Produz: `importFromQueue(db: Db, raws: RawNotification[]): Promise<number>` (devolve quantas sugestões novas), `importFromText(db: Db, text: string, bankId?: BankId): Promise<number>`, `acceptInboxItem(db: Db, id: string, input: { accountId: string; categoryId: string }): Promise<string>`, `ignoreInboxItem(db: Db, id: string): Promise<void>`.
+
+- [ ] **Passo 1: escrever os testes do serviço** com `createTestDb()`.
+  - Importar a mesma notificação duas vezes cria uma só sugestão.
+  - Uma sugestão com mesmo valor, conta e dia de um lançamento já existente fica com `possibleDuplicate: true`.
+  - `acceptInboxItem` cria um lançamento efetivado com o valor e a data da notificação, liga `transactionId` e apaga `rawText`.
+  - `ignoreInboxItem` não cria lançamento e apaga `rawText`.
+  - Uma notificação que `parseNotification` rejeita não cria sugestão.
+  - `importFromText` com texto colado de Pix recebido cria uma sugestão `income`.
+- [ ] **Passo 2: rodar e confirmar que falha.**
+- [ ] **Passo 3: implementar** o serviço e a migração do módulo. Ao abrir o app e ao voltar para o primeiro plano, esvaziar a fila nativa com `drainQueue` e chamar `importFromQueue`. Se a permissão tiver sido revogada, mostrar um aviso na caixa de entrada com o botão que chama `openSettings`, sem erro.
+- [ ] **Passo 4: implementar o módulo nativo Android** e a tela explicativa que aparece antes de pedir a permissão (o que é lido, que fica só no aparelho, como desligar), exigida pela Google Play.
+- [ ] **Passo 5: implementar as telas.** Caixa de entrada com os itens novos, cada um com valor, estabelecimento, banco, conta e categoria sugeridas, e os botões Aceitar e Ignorar. No iOS, a mesma tela oferece "Colar texto" e o compartilhamento de texto para o app, sem a captura automática.
+- [ ] **Passo 6: rodar e confirmar que passa**, e testar em um Android real: ligar o acesso, receber uma notificação do banco com o app fechado e ver a sugestão ao abrir.
+- [ ] **Passo 7: commit** `feat(mobile): caixa de entrada de notificações de bancos`.
+
+### Tarefa 16: Desempenho e publicação
 
 **Arquivos:**
 - Criar: `packages/core/src/perf.test.ts`, `apps/mobile/eas.json`, `README.md`
@@ -298,12 +360,14 @@ Entradas e falhas que o documento não detalha e que mais podem prejudicar o usu
 - [ ] **Passo 2: rodar e confirmar o resultado.** Se passar de 300 ms, criar índices em `transactions(date)` e `transactions(accountId)` e rodar de novo.
 - [ ] **Passo 3: conferir a lista de lançamentos no dev build** com os 20 mil registros, usando lista virtualizada, e anotar a fluidez no README.
 - [ ] **Passo 4: configurar o EAS** para os builds de desenvolvimento e de teste interno, e documentar no README.
-- [ ] **Passo 5: rodar `pnpm test` e `pnpm typecheck`. Esperado: tudo passa.**
-- [ ] **Passo 6: commit** `chore: desempenho e publicação`.
+- [ ] **Passo 5: preparar a declaração do acesso a notificações** para a Google Play (finalidade, que os dados ficam só no aparelho e o texto da tela explicativa) e guardá-la em `docs/play-notificacoes.md`.
+- [ ] **Passo 6: rodar `pnpm test` e `pnpm typecheck`. Esperado: tudo passa.**
+- [ ] **Passo 7: commit** `chore: desempenho e publicação`.
 
 ---
 
 ## Revisão do plano
 
 - **Cobertura da especificação:** objetivos (Tarefas 1 a 3), módulos (4, 10 a 12), cartão e parcelas (5, 11), recorrência (7), orçamento e metas (6, 12), backup e recibos (13), tema claro e escuro e Liquid Glass (8, 9), testes e desempenho (14).
+- **Notificações de bancos:** interpretação (14), captura no Android, caixa de entrada e texto colado no iOS (15), mais a declaração da permissão para a Google Play na publicação (16).
 - **Pendência:** a prévia das 8 telas ainda usa o verde antigo e o rótulo "Fatura de novembro" para a fatura que fecha em dezembro. Pela regra do plano, a fatura se chama pelo mês em que fecha. Atualizar a prévia com as cores do Cobalto antes das Tarefas 10 a 12.

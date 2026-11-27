@@ -118,6 +118,24 @@ Seguem as 8 telas da prévia clicável:
 - Testes unitários são obrigatórios no `packages/core`, em especial fatura, parcelas, recorrência e saldo. Listas devem rodar bem com 20 mil lançamentos.
 - A prévia clicável é a referência de layout das 8 telas. O construtor recebe uma exportação dela junto com este documento.
 
+## Importação de notificações de bancos (pedido do dono, 2026-11-27)
+
+O app identifica notificações push de aplicativos de bancos e as transforma em lançamentos.
+
+**O que o sistema permite**
+- **Android:** possível. O usuário concede o acesso a notificações nas configurações do sistema e um serviço do app lê as notificações dos aplicativos de bancos. Exige um módulo nativo (já cabe no dev build).
+- **iOS:** o sistema não deixa um app ler notificações de outros aplicativos. No iOS a alternativa é **colar ou compartilhar o texto** da notificação para o app interpretar. Não há captura automática.
+
+**Minhas escolhas, a confirmar**
+- A notificação nunca vira lançamento sozinha. Ela cai em uma **caixa de entrada** de sugestões, e o usuário aceita (escolhendo conta e categoria, com sugestão aprendida do histórico) ou ignora.
+- O app só guarda notificações dos aplicativos de bancos da lista. As demais são descartadas no próprio serviço nativo.
+- Tudo é interpretado no aparelho. Nenhum texto de notificação sai do celular. O texto original é apagado quando a sugestão é aceita ou ignorada.
+- Entram só notificações que representam uma transação (compra, Pix enviado ou recebido, transferência, saque). Promoções, códigos de segurança, avisos de login e "sua fatura fechou" são ignorados.
+- Sugestões parecidas com um lançamento já existente (mesmo valor, mesma conta, mesmo dia) aparecem marcadas como possível duplicata.
+- Bancos iniciais: Nubank, Itaú, Bradesco, Banco do Brasil, Inter, C6, Santander, Caixa, PicPay e Mercado Pago.
+- Os formatos de texto de cada banco mudam. As regras de leitura são testadas com notificações reais que o dono fornecer. Os exemplos do plano são inventados e precisam ser trocados.
+- A Google Play exige declarar e explicar o uso do acesso a notificações. O app mostra uma tela explicativa antes de pedir a permissão.
+
 ## Restrições
 
 - Funcionar sem internet. Nenhum dado sai do aparelho na primeira versão.
