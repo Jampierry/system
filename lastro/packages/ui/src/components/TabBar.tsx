@@ -2,6 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useTheme } from '../ThemeProvider';
 import { fonts, layout, radius } from '../tokens';
 import { Icon, type IconName } from './Icon';
+import { GlassSurface, useGlassMode } from './GlassSurface';
 
 export type TabItem = { key: string; label: string; icon: IconName };
 
@@ -10,6 +11,7 @@ export function TabBar({
   items, activeKey, onSelect, onAdd, bottomInset = 0,
 }: { items: TabItem[]; activeKey: string; onSelect: (key: string) => void; onAdd: () => void; bottomInset?: number }) {
   const { palette } = useTheme();
+  const floating = useGlassMode() !== 'off';
   const tab = (t: TabItem) => {
     const on = t.key === activeKey;
     const color = on ? palette.accent : palette.textSecondary;
@@ -23,11 +25,11 @@ export function TabBar({
       </Pressable>
     );
   };
-  return (
+  const row = (
     <View
       style={{
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8,
-        paddingBottom: 8 + bottomInset, backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: palette.line,
+        paddingBottom: floating ? 8 : 8 + bottomInset,
       }}
     >
       {items.slice(0, 2).map(tab)}
@@ -39,5 +41,17 @@ export function TabBar({
       </Pressable>
       {items.slice(2).map(tab)}
     </View>
+  );
+  if (floating) {
+    return (
+      <View style={{ paddingHorizontal: 12, paddingBottom: 12 + bottomInset }}>
+        <GlassSurface solidColor={palette.surface} borderColor={palette.line} borderRadius={30}>
+          {row}
+        </GlassSurface>
+      </View>
+    );
+  }
+  return (
+    <View style={{ backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: palette.line }}>{row}</View>
   );
 }
