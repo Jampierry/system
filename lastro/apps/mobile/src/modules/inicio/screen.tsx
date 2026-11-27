@@ -1,24 +1,27 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
 import { and, isNull } from 'drizzle-orm';
 import {
-  accountBalance, accounts, categories, categoryTotals, monthlySeries, todayLocal, transactions,
+  accountBalance, accounts, categories, categoryTotals, formatBRL, monthlySeries, todayLocal, transactions,
 } from '@lastro/core';
 import { Card, HeroCard, ListRow, Money, ProgressBar, fonts, useTheme } from '@lastro/ui';
 import { Screen } from '../../components/Screen';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { useQuery } from '../../data/DbProvider';
+import { listBudgetStatus } from '../orcamento/service';
 
 export default function Inicio() {
   const { palette } = useTheme();
+  const router = useRouter();
   const [month, setMonth] = useState(todayLocal(new Date()).slice(0, 7));
   const data = useQuery((db) => {
     const accs = db.select().from(accounts).where(isNull(accounts.deletedAt)).all();
     const txs = db.select().from(transactions).where(and(isNull(transactions.deletedAt))).all();
     const cats = db.select().from(categories).where(isNull(categories.deletedAt)).all();
     return { accs, txs, cats };
-  });
+  }, []);
+  const budget = useQuery((db) => listBudgetStatus(db, month), [month]);
   if (!data) return <Screen title="Início"><View /></Screen>;
 
   const balances = data.accs.map((a) => ({ a, value: accountBalance(a.initialBalance, data.txs, a.id) }));
@@ -62,6 +65,18 @@ export default function Inicio() {
           ))
         )}
       </Card>
+
+      {budget && budget.totalLimit > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/orcamento')}>
+          <Card>
+            <Text style={{ color: palette.text, fontFamily: fonts.semibold, fontSize: 15 }}>Orçamento do mês</Text>
+            <ProgressBar pct={(budget.totalSpent * 100) / budget.totalLimit} warn={budget.totalSpent * 100 >= budget.totalLimit * 90} />
+            <Text style={{ color: palette.textSecondary, fontFamily: fonts.regular, fontSize: 13 }}>
+              {formatBRL(budget.totalSpent)} de {formatBRL(budget.totalLimit)} · restam {formatBRL(Math.max(0, budget.totalLimit - budget.totalSpent))}
+            </Text>
+          </Card>
+        </Pressable>
+      ) : null}
 
       <Card>
         <Text style={{ color: palette.text, fontFamily: fonts.semibold, fontSize: 15 }}>Gastos por categoria</Text>

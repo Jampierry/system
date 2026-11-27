@@ -19,5 +19,10 @@
     "react": "*",
     "react-native": "*",
     "react-native-svg": "*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts",
+    "./tokens": "./src/tokens.ts"
   }
 }
