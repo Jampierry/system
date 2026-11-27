@@ -11,3 +11,4 @@ export * from './cards';
 export * from './balance';
 export * from './budget';
 export * from './reports';
+export * from './recurrence';
