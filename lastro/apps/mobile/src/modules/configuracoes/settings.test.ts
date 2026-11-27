@@ -19,3 +19,13 @@ describe('aparência', () => {
     expect((await getAppearance(db)).mode).toBe('dark');
   });
 });
+
+describe('lembrete de backup', () => {
+  it('começa desligado e guarda a escolha', async () => {
+    const { getBackupReminder, setBackupReminder } = await import('./settings');
+    const db = createTestDb();
+    expect(await getBackupReminder(db)).toBe(false);
+    await setBackupReminder(db, true);
+    expect(await getBackupReminder(db)).toBe(true);
+  });
+});

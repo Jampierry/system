@@ -28,3 +28,11 @@ export async function setAppearance(db: Db, patch: Partial<Appearance>): Promise
   }
   if (patch.glass !== undefined) write(db, 'appearance_glass', patch.glass ? '1' : '0');
 }
+
+export async function getBackupReminder(db: Db): Promise<boolean> {
+  return read(db, 'backup_reminder') === '1';
+}
+
+export async function setBackupReminder(db: Db, on: boolean): Promise<void> {
+  write(db, 'backup_reminder', on ? '1' : '0');
+}

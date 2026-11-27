@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { isNull } from 'drizzle-orm';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { accounts, categories, parseBRL, todayLocal, addMonthsClamped, type ISODate } from '@lastro/core';
@@ -8,6 +9,8 @@ import { Button, Card, Icon, fonts, layout, radius, useTheme } from '@lastro/ui'
 import { Chip } from '../../components/Chip';
 import { useBump, useDb, useQuery } from '../../data/DbProvider';
 import { createTransaction } from '../lancamentos/service';
+import { addAttachment } from '../lancamentos/attachments';
+import { saveReceipt } from '../../backup/files';
 
 type Kind = 'expense' | 'income' | 'transfer';
 const KINDS: Array<[Kind, string]> = [['expense', 'Despesa'], ['income', 'Receita'], ['transfer', 'Transferência']];
@@ -37,6 +40,7 @@ export default function NovoLancamento() {
   const [date, setDate] = useState<ISODate>(today);
   const [description, setDescription] = useState('');
   const [pending, setPending] = useState(false);
+  const [receipt, setReceipt] = useState<string>();
   const [error, setError] = useState<string>();
 
   const accs = data?.accs ?? [];
@@ -55,13 +59,14 @@ export default function NovoLancamento() {
     if (!account) return setError('Cadastre uma conta antes, em Mais, Contas.');
     if (kind === 'transfer' && (!toAccountId || toAccountId === account)) return setError('Escolha uma conta de destino diferente.');
     try {
-      await createTransaction(db, {
+      const id = await createTransaction(db, {
         kind, amount: cents, date, accountId: account,
         status: pending ? 'pending' : 'effective',
         ...(kind === 'transfer' ? { toAccountId } : {}),
         ...(categoryId && kind !== 'transfer' ? { categoryId } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
       });
+      if (receipt) await addAttachment(db, id, saveReceipt(receipt));
     } catch (e) {
       return setError(e instanceof Error ? e.message : 'Não foi possível salvar.');
     }
@@ -128,6 +133,13 @@ export default function NovoLancamento() {
             style={{ minHeight: layout.minTouch, borderRadius: radius.control, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 12, color: palette.text, fontFamily: fonts.regular, fontSize: 15 }}
           />
           <Chip label={pending ? 'Pendente (ainda não pago)' : 'Efetivado'} on={pending} onPress={() => setPending((p) => !p)} />
+          <Chip
+            label={receipt ? 'Recibo anexado' : 'Anexar foto do recibo'} on={!!receipt}
+            onPress={async () => {
+              const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+              if (!r.canceled && r.assets[0]) setReceipt(r.assets[0].uri);
+            }}
+          />
         </Card>
         {error ? <Text accessibilityRole="alert" style={{ color: palette.expense, fontFamily: fonts.medium, fontSize: 14 }}>{error}</Text> : null}
         <Button label={kind === 'income' ? 'Salvar receita' : kind === 'transfer' ? 'Salvar transferência' : 'Salvar despesa'} onPress={save} />

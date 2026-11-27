@@ -8,7 +8,11 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  plugins: ['expo-router'],
+  plugins: [
+    'expo-router',
+    'expo-notifications',
+    ['expo-image-picker', { photosPermission: 'O Lastro usa suas fotos só para anexar recibos aos lançamentos.' }],
+  ],
   experiments: { typedRoutes: true },
 };
 
