@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { Link } from 'expo-router';
 import { and, isNull } from 'drizzle-orm';
 import {
   accountBalance, accounts, categories, categoryTotals, monthlySeries, todayLocal, transactions,
@@ -47,7 +48,10 @@ export default function Inicio() {
       </HeroCard>
 
       <Card>
-        <Text style={{ color: palette.text, fontFamily: fonts.semibold, fontSize: 15 }}>Contas</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ color: palette.text, fontFamily: fonts.semibold, fontSize: 15 }}>Contas</Text>
+          <Link href="/contas" style={{ color: palette.accent, fontFamily: fonts.medium, fontSize: 13 }}>Ver todas</Link>
+        </View>
         {balances.length === 0 ? (
           <Text style={{ color: palette.textSecondary, fontFamily: fonts.regular, fontSize: 13 }}>
             Nenhuma conta ainda. Cadastre a primeira em Mais, Contas.
