@@ -15,3 +15,6 @@ export * from './recurrence';
 export * from './db/device';
 export * from './backup';
 export * from './csv';
+export * from './notifications/banks';
+export * from './notifications/parse';
+export * from './notifications/suggest';
