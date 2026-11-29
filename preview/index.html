@@ -6,7 +6,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 /* Layout: tela única de celular. Cabeçalho com o saldo e os dois registradores do medidor,
-   abas de período, indicadores, dois gráficos, formulário de leitura e histórico. */
+   abas de período com navegação, indicadores em kWh ou R$, dois gráficos, leitura, tarifa e histórico. */
 :root {
   --bg: #F4F6F2;
   --surface: #FFFFFF;
@@ -64,12 +64,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .reg .digits { font-family: var(--mono); font-size: 1.55rem; font-weight: 500; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
 .reg .u { font-size: 0.75rem; opacity: 0.8; }
 @media (min-width: 640px) { .hero { grid-template-columns: 1.1fr 1fr; align-items: center; } }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.winname { font-family: var(--display); font-weight: 600; text-align: center; font-size: 1.05rem; }
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 640px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kpi .lab { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
-.kpi .val { font-family: var(--display); font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi .val { font-family: var(--display); font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
 .kpi .val small { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
 .kpi .sub { font-size: 0.78rem; color: var(--muted); }
 .pos { color: var(--good); } .neg { color: var(--bad); }
@@ -85,11 +87,13 @@ fieldset:disabled { opacity: 0.5; }
 .btn { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); font-weight: 500; }
 .btn.tiny { padding: 4px 10px; font-size: 0.78rem; }
+.btn:disabled { opacity: 0.35; cursor: default; }
 .formfoot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .err { color: var(--bad); font-size: 0.85rem; }
 .ok { color: var(--good); font-size: 0.85rem; }
 .tablewrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; min-width: 560px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; min-width: 320px; }
+table.wide { min-width: 560px; }
 th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
 th { font-weight: 500; color: var(--muted); font-size: 0.76rem; }
@@ -116,6 +120,7 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
       <div class="muted small">Saldo de créditos desde a instalação</div>
       <div class="num big" id="saldo">—</div>
       <div class="muted small" id="saldoNote"></div>
+      <div class="small" id="poup" style="margin-top:8px"></div>
     </div>
     <div class="regs">
       <div class="reg"><div class="code">103 · injetada</div><div class="digits" id="r103">000000</div><div class="u">kWh</div></div>
@@ -123,29 +128,52 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     </div>
   </section>
 
-  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+  <div class="top">
     <div class="seg" role="tablist" aria-label="Período" id="tabs">
       <button role="tab" data-v="day" aria-selected="false">Dia</button>
       <button role="tab" data-v="week" aria-selected="false">Semana</button>
       <button role="tab" data-v="month" aria-selected="true">Mês</button>
       <button role="tab" data-v="year" aria-selected="false">Ano</button>
+      <button role="tab" data-v="total" aria-selected="false">Total</button>
     </div>
-    <div class="muted small" id="winName"></div>
+    <div class="seg" role="group" aria-label="Unidade">
+      <button id="u-kwh" aria-pressed="true">kWh</button>
+      <button id="u-rs" aria-pressed="false">R$</button>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="btn ghost tiny" id="prev" aria-label="Período anterior">←</button>
+    <div class="winname" id="winName"></div>
+    <button class="btn ghost tiny" id="next" aria-label="Próximo período">→</button>
   </div>
 
   <section class="kpis" id="kpis" aria-label="Indicadores"></section>
 
   <section class="card">
-    <h2>Consumo da rede e energia injetada</h2>
+    <h2 id="t1">Consumo da rede e energia injetada</h2>
     <div class="chart"><canvas id="c1" role="img" aria-label="Gráfico de barras: consumo da rede e energia injetada por período"></canvas></div>
     <div class="empty" id="e1" hidden></div>
     <div class="muted small">Entre duas leituras, o total é dividido igualmente pelos dias. Quanto mais frequente a leitura, mais fiel o gráfico por dia.</div>
   </section>
 
   <section class="card">
-    <h2>Saldo de créditos acumulado</h2>
-    <div class="chart"><canvas id="c2" role="img" aria-label="Gráfico de linha: saldo de créditos acumulado em kWh"></canvas></div>
+    <h2 id="t2">Saldo de créditos acumulado</h2>
+    <div class="chart"><canvas id="c2" role="img" aria-label="Gráfico de linha: saldo de créditos acumulado"></canvas></div>
     <div class="empty" id="e2" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Valor do kWh</h2>
+    <div class="muted small">Base de todos os valores em R$. Quando a tarifa mudar (reajuste anual), adicione o novo valor e a data a partir da qual ele vale. Cada dia usa a tarifa em vigor naquela data. O valor inicial é de exemplo: use o da sua conta de luz.</div>
+    <form id="tf" novalidate>
+      <label for="tfd">Vale a partir de<input id="tfd" type="date" required></label>
+      <label for="tfp">R$ por kWh<input id="tfp" type="text" inputmode="decimal" placeholder="0,95" autocomplete="off"></label>
+      <div class="formfoot">
+        <button class="btn" type="submit">Adicionar tarifa</button>
+        <span id="tfmsg" role="status"></span>
+      </div>
+    </form>
+    <div class="tablewrap"><table id="ttbl"></table></div>
   </section>
 
   <section class="card">
@@ -162,12 +190,12 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
         </div>
       </fieldset>
     </form>
-    <div class="muted small">Digite os números como aparecem no visor. O medidor só acumula, então cada valor precisa ser igual ou maior que o da leitura anterior.</div>
+    <div class="muted small">Digite os números como aparecem no visor. O medidor só acumula, então cada valor precisa ser igual ou maior que o da leitura anterior. Para ter geração, consumo total e valor gerado, informe também o total gerado do app do inversor.</div>
   </section>
 
   <section class="card">
     <div class="top"><h2>Leituras</h2><button class="btn ghost tiny" id="reset">Voltar à leitura inicial</button></div>
-    <div class="tablewrap"><table id="tbl"></table></div>
+    <div class="tablewrap"><table class="wide" id="tbl"></table></div>
   </section>
 </div>
 
@@ -181,34 +209,47 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   var BASE = [{ date: '2026-11-29', c03: 1549, c103: 3328, inv: null }];
-  var real = (function () {
-    try { var v = JSON.parse(store.get('ms.real')); if (Array.isArray(v) && v.length) return v; } catch (e) {}
-    return BASE.slice();
-  })();
-  var mode = 'demo', view = 'month', charts = {};
+  var TARIFA0 = [{ from: '2026-05-14', price: 0.95 }];
+  function load(key, fallback) {
+    try { var v = JSON.parse(store.get(key)); if (Array.isArray(v) && v.length) return v; } catch (e) {}
+    return fallback.slice();
+  }
+  var real = load('ms.real', BASE);
+  var tarifas = load('ms.tarifas', TARIFA0);
+  var mode = 'demo', view = 'month', unit = 'kwh', off = 0, charts = {};
 
   function parse(d) { var p = d.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }
   function iso(t) { return new Date(t).toISOString().slice(0, 10); }
   function fmtDate(d) { var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
   function fmtDM(t) { var d = new Date(t); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function fmt(n, dec) { return n.toLocaleString('pt-BR', { maximumFractionDigits: dec == null ? 1 : dec }); }
+  function money(n) { return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function reg(n) { return String(Math.round(n)).padStart(6, '0'); }
 
-  // ---------- dados de exemplo (terminam na leitura real de 29/11/2026) ----------
+  // ---------- tarifa ----------
+  function priceAt(t) {
+    var best = null;
+    tarifas.forEach(function (x) { var f = parse(x.from); if (f <= t && (!best || f > parse(best.from))) best = x; });
+    if (!best) best = tarifas.slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; })[0];
+    return best.price;
+  }
+
+  // ---------- dados de exemplo: primeiro dia de geração 14/05/2026, última leitura real 29/11/2026 ----------
   function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function buildDemo() {
-    var r = rng(7), N = 52, end = parse('2026-11-29'), wc = [], wi = [], sc = [], k;
+    var r = rng(7), end = parse('2026-11-29'), dates = [], t, k;
+    for (t = parse('2026-05-14'); t < end; t += 7 * DAY) dates.push(t);
+    dates.push(end);
+    var N = dates.length - 1, wc = [], wi = [], ws = [];
     for (k = 0; k < N; k++) {
-      wc.push((1 + 0.2 * Math.cos(2 * Math.PI * (k - 8) / N)) * (0.8 + 0.4 * r()));
-      wi.push((1 + 0.3 * Math.sin(2 * Math.PI * (k - 22) / N)) * (0.75 + 0.5 * r()));
-      sc.push(31 * (0.85 + 0.3 * r()));
+      var gap = (dates[k + 1] - dates[k]) / DAY;
+      wc.push((1 + 0.15 * k / N) * (0.8 + 0.4 * r()) * gap);
+      wi.push((0.8 + 0.4 * k / N) * (0.75 + 0.5 * r()) * gap);
+      ws.push((0.7 + 0.6 * r()) * gap);
     }
     function cum(w, T) { var S = w.reduce(function (a, b) { return a + b; }, 0), a = 0; return [0].concat(w.map(function (x) { a += x; return Math.round(T * a / S); })); }
-    var C = cum(wc, 1549), I = cum(wi, 3328), ga = 0, out = [];
-    for (k = 0; k <= N; k++) {
-      if (k > 0) ga += (I[k] - I[k - 1]) + sc[k - 1];
-      out.push({ date: iso(end - (N - k) * 7 * DAY), c03: C[k], c103: I[k], inv: Math.round(ga) });
-    }
+    var C = cum(wc, 1549), I = cum(wi, 3328), S = cum(ws, 201), out = [];
+    for (k = 0; k <= N; k++) out.push({ date: iso(dates[k]), c03: C[k], c103: I[k], inv: I[k] + S[k] });
     return out;
   }
   var demo = buildDemo();
@@ -221,30 +262,37 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
       var a = rs[k - 1], b = rs[k], t0 = parse(a.date), n = Math.round((parse(b.date) - t0) / DAY);
       if (n <= 0) continue;
       var hasG = a.inv != null && b.inv != null;
-      for (j = 1; j <= n; j++) days.push({ t: t0 + j * DAY, c: (b.c03 - a.c03) / n, i: (b.c103 - a.c103) / n, g: hasG ? (b.inv - a.inv) / n : null });
+      for (j = 1; j <= n; j++) {
+        var t = t0 + j * DAY;
+        days.push({ t: t, p: priceAt(t), c: (b.c03 - a.c03) / n, i: (b.c103 - a.c103) / n, g: hasG ? (b.inv - a.inv) / n : null });
+      }
     }
     return days;
   }
   function weekStart(t) { return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY; }
+  function monthStart(t) { var d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); }
+  function monthLab(t) { var d = new Date(t); return MES[d.getUTCMonth()] + '/' + String(d.getUTCFullYear()).slice(2); }
   var VIEWS = {
-    day:   { n: 30, key: function (t) { return t; }, lab: fmtDM, name: 'últimos 30 dias' },
-    week:  { n: 12, key: weekStart, lab: function (t) { return 'sem ' + fmtDM(t); }, name: 'últimas 12 semanas' },
-    month: { n: 12, key: function (t) { var d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); }, lab: function (t) { var d = new Date(t); return MES[d.getUTCMonth()] + '/' + String(d.getUTCFullYear()).slice(2); }, name: 'últimos 12 meses' },
-    year:  { n: 99, key: function (t) { return Date.UTC(new Date(t).getUTCFullYear(), 0, 1); }, lab: function (t) { return String(new Date(t).getUTCFullYear()); }, name: 'por ano' }
+    day:   { n: 30,  key: function (t) { return t; }, lab: function (t) { return fmtDM(t); }, title: 'Dias' },
+    week:  { n: 12,  key: weekStart, lab: function (t) { return 'sem ' + fmtDM(t); }, title: 'Semanas' },
+    month: { n: 12,  key: monthStart, lab: monthLab, title: 'Meses' },
+    year:  { n: 999, key: function (t) { return Date.UTC(new Date(t).getUTCFullYear(), 0, 1); }, lab: function (t) { return String(new Date(t).getUTCFullYear()); }, title: 'Anos' },
+    total: { n: 999, key: monthStart, lab: monthLab, title: 'Desde o início' }
   };
   function bucketize(days, v) {
     var map = {}, order = [];
     days.forEach(function (d) {
       var key = v.key(d.t), b = map[key];
-      if (!b) { b = map[key] = { t: key, c: 0, i: 0, g: 0, gn: 0, n: 0 }; order.push(key); }
-      b.c += d.c; b.i += d.i; b.n++; if (d.g != null) { b.g += d.g; b.gn++; }
+      if (!b) { b = map[key] = { t: key, c: 0, i: 0, g: 0, rc: 0, ri: 0, rg: 0, rt: 0, gn: 0, n: 0 }; order.push(key); }
+      b.c += d.c; b.i += d.i; b.rc += d.c * d.p; b.ri += d.i * d.p; b.n++;
+      if (d.g != null) { b.g += d.g; b.rg += d.g * d.p; b.rt += (d.c + d.g - d.i) * d.p; b.gn++; }
     });
     order.sort(function (x, y) { return x - y; });
     return order.map(function (k) { return map[k]; });
   }
-
-  // ---------- tema para os gráficos ----------
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function pick(b, k) { return unit === 'rs' ? b['r' + k] : b[k]; }
+  function fu(x) { return unit === 'rs' ? money(x) : fmt(x) + ' kWh'; }
 
   // ---------- render ----------
   function render() {
@@ -253,60 +301,81 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     $('#r103').textContent = reg(last.c103);
     $('#r03').textContent = reg(last.c03);
     var saldo = last.c103 - last.c03;
-    var se = $('#saldo');
-    se.innerHTML = '<span class="' + (saldo >= 0 ? 'pos' : 'neg') + '">' + (saldo >= 0 ? '+' : '−') + fmt(Math.abs(saldo), 0) + '</span> <small>kWh</small>';
+    $('#saldo').innerHTML = '<span class="' + (saldo >= 0 ? 'pos' : 'neg') + '">' + (saldo >= 0 ? '+' : '−') + fmt(Math.abs(saldo), 0) + '</span> <small>kWh</small>';
     $('#saldoNote').textContent = 'Injetado (103) menos consumido da rede (03).';
     $('#banner').textContent = mode === 'demo'
-      ? 'Dados de exemplo: o histórico semanal é fictício. Só a última leitura (29/11/2026) é a sua. Mude para “Meus dados” para registrar leituras reais.'
+      ? 'Dados de exemplo: o histórico semanal desde 14/05/2026 (primeiro dia de geração) é fictício. Só a última leitura (29/11/2026) é a sua. Mude para “Meus dados” para registrar leituras reais.'
       : real.length < 2
         ? 'Você tem 1 leitura registrada (29/11/2026). Registre a próxima daqui a alguns dias ou no dia da conta; os gráficos aparecem com 2 leituras.'
         : 'Seus dados, salvos neste navegador. No app final eles ficam salvos na sua conta.';
-    $('#winName').textContent = v.name;
     $('#fs').disabled = mode === 'demo';
     $('#reset').hidden = mode === 'demo';
+    $('#u-kwh').setAttribute('aria-pressed', unit === 'kwh');
+    $('#u-rs').setAttribute('aria-pressed', unit === 'rs');
+    $('#t1').textContent = unit === 'rs' ? 'Custo da rede e créditos gerados' : 'Consumo da rede e energia injetada';
+    $('#t2').textContent = unit === 'rs' ? 'Saldo de créditos acumulado (R$)' : 'Saldo de créditos acumulado (kWh)';
 
-    var days = dailySeries(rs), all = bucketize(days, v), win = all.slice(-v.n);
-    var has = win.length > 0;
-    var tot = win.reduce(function (s, b) { s.c += b.c; s.i += b.i; s.g += b.g; s.n += b.n; return s; }, { c: 0, i: 0, g: 0, n: 0 });
-    var gOK = has && win.every(function (b) { return b.gn === b.n; });
-    renderKpis(has, gOK, tot);
-    renderCharts(all, win, gOK, v);
+    var days = dailySeries(rs), all = bucketize(days, v), n = v.n;
+    var endIdx = all.length - off * n;
+    if (endIdx < 1) { off = 0; endIdx = all.length; }
+    var startIdx = Math.max(0, endIdx - n), win = all.slice(startIdx, endIdx);
+    $('#prev').disabled = startIdx <= 0;
+    $('#next').disabled = off === 0;
+    $('#winName').textContent = !win.length ? '—' : v.title + ': ' + (win.length === 1 ? v.lab(win[0].t) : v.lab(win[0].t) + ' → ' + v.lab(win[win.length - 1].t));
+
+    var poup = days.some(function (d) { return d.g != null; })
+      ? 'Poupança total (geração × tarifa): <b>' + money(days.reduce(function (s, d) { return s + (d.g != null ? d.g * d.p : 0); }, 0)) + '</b>'
+      : '<span class="muted">Informe o total do inversor para ver a poupança em R$.</span>';
+    $('#poup').innerHTML = poup;
+
+    var tot = win.reduce(function (s, b) {
+      ['c', 'i', 'g', 'rc', 'ri', 'rg', 'rt', 'n'].forEach(function (k) { s[k] += b[k]; });
+      return s;
+    }, { c: 0, i: 0, g: 0, rc: 0, ri: 0, rg: 0, rt: 0, n: 0 });
+    var gOK = win.length > 0 && win.every(function (b) { return b.gn === b.n; });
+    renderKpis(win.length > 0, gOK, tot);
+    renderCharts(all, win, startIdx, endIdx, gOK, v, rs);
     renderTable(rs);
+    renderTarifas();
   }
 
-  function kpi(color, lab, val, unit, sub, cls) {
+  function kpi(color, lab, val, sub, cls) {
     return '<div class="kpi"><div class="lab"><span class="dot" style="background:' + color + '"></span>' + lab + '</div>' +
-      '<div class="val ' + (cls || '') + '">' + val + (unit ? ' <small>' + unit + '</small>' : '') + '</div><div class="sub">' + sub + '</div></div>';
+      '<div class="val ' + (cls || '') + '">' + val + '</div><div class="sub">' + sub + '</div></div>';
+  }
+  function vu(x, signed) {
+    var s = signed ? (x >= 0 ? '+' : '−') : '', a = signed ? Math.abs(x) : x;
+    return unit === 'rs' ? s + money(a) : s + fmt(a) + ' <small>kWh</small>';
   }
   function renderKpis(has, gOK, t) {
-    var h = '', dash = '—', nog = 'informe a leitura do inversor';
+    var rs = unit === 'rs', h = '', nog = 'informe a leitura do inversor', dash = '—';
     if (!has) {
-      h += kpi('var(--consumo)', 'Consumo da rede', dash, '', 'sem período ainda');
-      h += kpi('var(--injetado)', 'Energia injetada', dash, '', 'sem período ainda');
-      h += kpi('var(--muted)', 'Saldo do período', dash, '', 'injetado − consumido');
-      h += kpi('var(--geracao)', 'Geração solar', dash, '', nog);
-      h += kpi('var(--muted)', 'Consumo total da casa', dash, '', nog);
-      h += kpi('var(--muted)', 'Cobertura solar', dash, '', nog);
+      h += kpi('var(--consumo)', rs ? 'Custo da rede' : 'Consumo da rede', dash, 'sem período ainda');
+      h += kpi('var(--injetado)', rs ? 'Créditos gerados' : 'Energia injetada', dash, 'sem período ainda');
+      h += kpi('var(--muted)', 'Saldo do período', dash, 'injetado − consumido');
+      h += kpi('var(--geracao)', rs ? 'Valor gerado' : 'Geração solar', dash, nog);
+      h += kpi('var(--muted)', rs ? 'Gasto total da casa' : 'Consumo total da casa', dash, nog);
+      h += kpi('var(--muted)', 'Cobertura solar', dash, nog);
     } else {
-      var s = t.i - t.c, d = t.n || 1;
-      h += kpi('var(--consumo)', 'Consumo da rede', fmt(t.c), 'kWh', fmt(t.c / d) + ' kWh por dia');
-      h += kpi('var(--injetado)', 'Energia injetada', fmt(t.i), 'kWh', fmt(t.i / d) + ' kWh por dia');
-      h += kpi('var(--muted)', 'Saldo do período', (s >= 0 ? '+' : '−') + fmt(Math.abs(s)), 'kWh', s >= 0 ? 'geração sobrou' : 'consumiu mais do que injetou', s >= 0 ? 'pos' : 'neg');
+      var d = t.n || 1, s = rs ? t.ri - t.rc : t.i - t.c;
+      h += kpi('var(--consumo)', rs ? 'Custo da rede' : 'Consumo da rede', vu(pick(t, 'c')), fu(pick(t, 'c') / d) + ' por dia');
+      h += kpi('var(--injetado)', rs ? 'Créditos gerados' : 'Energia injetada', vu(pick(t, 'i')), fu(pick(t, 'i') / d) + ' por dia');
+      h += kpi('var(--muted)', 'Saldo do período', vu(s, true), s >= 0 ? 'geração sobrou' : 'consumiu mais do que injetou', s >= 0 ? 'pos' : 'neg');
       if (gOK) {
-        var auto = t.g - t.i, tot = t.c + auto, cov = tot > 0 ? auto / tot * 100 : 0;
-        h += kpi('var(--geracao)', 'Geração solar', fmt(t.g), 'kWh', 'autoconsumo ' + fmt(auto) + ' kWh');
-        h += kpi('var(--muted)', 'Consumo total da casa', fmt(tot), 'kWh', 'rede + autoconsumo');
-        h += kpi('var(--muted)', 'Cobertura solar', fmt(cov, 0), '%', 'do consumo veio do sol direto');
+        var auto = t.g - t.i, totK = t.c + auto, cov = totK > 0 ? auto / totK * 100 : 0;
+        h += kpi('var(--geracao)', rs ? 'Valor gerado' : 'Geração solar', vu(pick(t, 'g')), rs ? fmt(t.g) + ' kWh × tarifa' : 'autoconsumo ' + fmt(auto) + ' kWh');
+        h += kpi('var(--muted)', rs ? 'Gasto total da casa' : 'Consumo total da casa', vu(rs ? t.rt : totK), 'rede + autoconsumo');
+        h += kpi('var(--muted)', 'Cobertura solar', fmt(cov, 0) + ' <small>%</small>', 'do consumo veio do sol direto');
       } else {
-        h += kpi('var(--geracao)', 'Geração solar', dash, '', nog);
-        h += kpi('var(--muted)', 'Consumo total da casa', dash, '', nog);
-        h += kpi('var(--muted)', 'Cobertura solar', dash, '', nog);
+        h += kpi('var(--geracao)', rs ? 'Valor gerado' : 'Geração solar', dash, nog);
+        h += kpi('var(--muted)', rs ? 'Gasto total da casa' : 'Consumo total da casa', dash, nog);
+        h += kpi('var(--muted)', 'Cobertura solar', dash, nog);
       }
     }
     $('#kpis').innerHTML = h;
   }
 
-  function renderCharts(all, win, gOK, v) {
+  function renderCharts(all, win, startIdx, endIdx, gOK, v, rs) {
     ['c1', 'c2'].forEach(function (id) { if (charts[id]) { charts[id].destroy(); charts[id] = null; } });
     var none = win.length === 0;
     $('#e1').hidden = $('#e2').hidden = !none;
@@ -317,37 +386,35 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
     var cCons = css('--consumo'), cInj = css('--injetado'), cGer = css('--geracao'), muted = css('--muted'), line = css('--line'), fg = css('--fg');
     var labels = win.map(function (b) { return v.lab(b.t); });
-    var common = function (extra) {
+    var yt = unit === 'rs' ? 'R$' : 'kWh';
+    function opts(zero, legend) {
       return {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'top', align: 'start', labels: { color: fg, boxWidth: 12, boxHeight: 12, font: { family: 'IBM Plex Sans' } } },
-          tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.parsed.y) + ' kWh'; } } }
+          legend: { display: legend, position: 'top', align: 'start', labels: { color: fg, boxWidth: 12, boxHeight: 12, font: { family: 'IBM Plex Sans' } } },
+          tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + (unit === 'rs' ? money(c.parsed.y) : fmt(c.parsed.y) + ' kWh'); } } }
         },
         scales: {
           x: { ticks: { color: muted, maxRotation: 0, autoSkip: true, font: { family: 'IBM Plex Sans' } }, grid: { display: false }, border: { color: line } },
-          y: { beginAtZero: extra, ticks: { color: muted, font: { family: 'IBM Plex Mono' } }, grid: { color: line }, border: { display: false }, title: { display: true, text: 'kWh', color: muted } }
+          y: { beginAtZero: zero, ticks: { color: muted, font: { family: 'IBM Plex Mono' } }, grid: { color: line }, border: { display: false }, title: { display: true, text: yt, color: muted } }
         }
       };
-    };
+    }
+    var rd = function (x) { return +x.toFixed(2); };
     var ds = [
-      { type: 'bar', label: 'Consumo da rede', data: win.map(function (b) { return +b.c.toFixed(2); }), backgroundColor: cCons, borderRadius: 3, order: 2 },
-      { type: 'bar', label: 'Injetado', data: win.map(function (b) { return +b.i.toFixed(2); }), backgroundColor: cInj, borderRadius: 3, order: 2 }
+      { type: 'bar', label: unit === 'rs' ? 'Custo da rede' : 'Consumo da rede', data: win.map(function (b) { return rd(pick(b, 'c')); }), backgroundColor: cCons, borderRadius: 3, order: 2 },
+      { type: 'bar', label: unit === 'rs' ? 'Créditos gerados' : 'Injetado', data: win.map(function (b) { return rd(pick(b, 'i')); }), backgroundColor: cInj, borderRadius: 3, order: 2 }
     ];
-    if (gOK) ds.push({ type: 'line', label: 'Geração (inversor)', data: win.map(function (b) { return +b.g.toFixed(2); }), borderColor: cGer, backgroundColor: cGer, borderWidth: 2, pointRadius: win.length > 20 ? 0 : 3, tension: 0.25, order: 1 });
-    charts.c1 = new Chart($('#c1'), { data: { labels: labels, datasets: ds }, options: common(true) });
+    if (gOK) ds.push({ type: 'line', label: unit === 'rs' ? 'Valor gerado' : 'Geração (inversor)', data: win.map(function (b) { return rd(pick(b, 'g')); }), borderColor: cGer, backgroundColor: cGer, borderWidth: 2, pointRadius: win.length > 20 ? 0 : 3, tension: 0.25, order: 1 });
+    charts.c1 = new Chart($('#c1'), { data: { labels: labels, datasets: ds }, options: opts(true, true) });
 
-    var base = all.length ? 0 : 0, acc = 0, rs = readings();
-    base = rs[0].c103 - rs[0].c03;
-    var cumAll = all.map(function (b) { acc += b.i - b.c; return base + acc; });
-    var cum = cumAll.slice(-v.n);
-    var o2 = common(false);
-    o2.plugins.legend.display = false;
+    var base = (rs[0].c103 - rs[0].c03) * (unit === 'rs' ? priceAt(parse(rs[0].date)) : 1), acc = 0;
+    var cumAll = all.map(function (b) { acc += unit === 'rs' ? b.ri - b.rc : b.i - b.c; return base + acc; });
     charts.c2 = new Chart($('#c2'), {
       type: 'line',
-      data: { labels: labels, datasets: [{ label: 'Saldo', data: cum.map(function (x) { return +x.toFixed(1); }), borderColor: cInj, backgroundColor: cInj + '33', fill: true, borderWidth: 2, pointRadius: win.length > 20 ? 0 : 3, tension: 0.25 }] },
-      options: o2
+      data: { labels: labels, datasets: [{ label: 'Saldo', data: cumAll.slice(startIdx, endIdx).map(rd), borderColor: cInj, backgroundColor: cInj + '33', fill: true, borderWidth: 2, pointRadius: win.length > 20 ? 0 : 3, tension: 0.25 }] },
+      options: opts(false, false)
     });
   }
 
@@ -360,6 +427,15 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
         '<td>' + (mode === 'real' && rs.length > 1 ? '<button class="btn ghost tiny" data-del="' + r.date + '">remover</button>' : '') + '</td></tr>';
     }
     $('#tbl').innerHTML = h + '</tbody>';
+  }
+  function renderTarifas() {
+    var list = tarifas.slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+    var h = '<thead><tr><th>Vale a partir de</th><th>R$ por kWh</th><th></th></tr></thead><tbody>';
+    list.forEach(function (x) {
+      h += '<tr><td>' + fmtDate(x.from) + '</td><td class="mono">' + x.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + '</td><td>' +
+        (list.length > 1 ? '<button class="btn ghost tiny" data-tdel="' + x.from + '">remover</button>' : '') + '</td></tr>';
+    });
+    $('#ttbl').innerHTML = h + '</tbody>';
   }
 
   // ---------- interações ----------
@@ -376,16 +452,20 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     return '';
   }
   function setMode(m) {
-    mode = m;
+    mode = m; off = 0;
     $('#m-demo').setAttribute('aria-pressed', m === 'demo');
     $('#m-real').setAttribute('aria-pressed', m === 'real');
     render();
   }
   $('#m-demo').onclick = function () { setMode('demo'); };
   $('#m-real').onclick = function () { setMode('real'); };
+  $('#u-kwh').onclick = function () { unit = 'kwh'; render(); };
+  $('#u-rs').onclick = function () { unit = 'rs'; render(); };
+  $('#prev').onclick = function () { off++; render(); };
+  $('#next').onclick = function () { if (off > 0) off--; render(); };
   $('#tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-v]'); if (!b) return;
-    view = b.dataset.v;
+    view = b.dataset.v; off = 0;
     document.querySelectorAll('#tabs button').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
     render();
   });
@@ -401,18 +481,36 @@ td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     if (bad) { msg.textContent = bad; return; }
     real = next; store.set('ms.real', JSON.stringify(real));
     ['#f03', '#f103', '#fg'].forEach(function (s) { $(s).value = ''; });
-    render();
+    off = 0; render();
     msg.className = 'ok'; msg.textContent = 'Leitura salva.';
+  });
+  $('#tf').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('#tfmsg'); msg.className = 'err';
+    var from = $('#tfd').value, price = num($('#tfp').value);
+    if (!from) { msg.textContent = 'Informe a data de início da tarifa.'; return; }
+    if (price == null || isNaN(price) || price <= 0) { msg.textContent = 'Informe o valor do kWh, por exemplo 0,95.'; return; }
+    tarifas = tarifas.filter(function (x) { return x.from !== from; }).concat([{ from: from, price: price }]);
+    store.set('ms.tarifas', JSON.stringify(tarifas));
+    $('#tfp').value = '';
+    render();
+    msg.className = 'ok'; msg.textContent = 'Tarifa salva.';
   });
   $('#tbl').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-del]'); if (!b || real.length < 2) return;
     real = real.filter(function (r) { return r.date !== b.dataset.del; });
     store.set('ms.real', JSON.stringify(real)); render();
   });
-  $('#reset').onclick = function () { real = BASE.slice(); store.set('ms.real', JSON.stringify(real)); render(); };
+  $('#ttbl').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tdel]'); if (!b || tarifas.length < 2) return;
+    tarifas = tarifas.filter(function (x) { return x.from !== b.dataset.tdel; });
+    store.set('ms.tarifas', JSON.stringify(tarifas)); render();
+  });
+  $('#reset').onclick = function () { real = BASE.slice(); store.set('ms.real', JSON.stringify(real)); off = 0; render(); };
 
   var t = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
-  $('#fd').value = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+  var today = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+  $('#fd').value = today; $('#tfd').value = today;
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   render();
