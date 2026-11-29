@@ -1,0 +1,420 @@
+<title>Medidor Solar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* Layout: tela única de celular. Cabeçalho com o saldo e os dois registradores do medidor,
+   abas de período, indicadores, dois gráficos, formulário de leitura e histórico. */
+:root {
+  --bg: #F4F6F2;
+  --surface: #FFFFFF;
+  --fg: #15201A;
+  --muted: #5A6A61;
+  --line: #DCE3DD;
+  --consumo: #C4560C;
+  --injetado: #0E7C66;
+  --geracao: #3358C4;
+  --good: #1D7A34;
+  --bad: #B3261E;
+  --lcd-bg: #D9E4D3;
+  --lcd-ink: #17281D;
+  --accent: #0E7C66;
+  --on-accent: #FFFFFF;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1512; --surface: #162019; --fg: #E6EEE9; --muted: #98AAA0; --line: #28362D;
+    --consumo: #F08A3E; --injetado: #3CC3A5; --geracao: #86A6F7;
+    --good: #5BD17A; --bad: #FF8A80; --lcd-bg: #1B2B22; --lcd-ink: #A6E8BE;
+    --accent: #3CC3A5; --on-accent: #08130E; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1512; --surface: #162019; --fg: #E6EEE9; --muted: #98AAA0; --line: #28362D;
+  --consumo: #F08A3E; --injetado: #3CC3A5; --geracao: #86A6F7;
+  --good: #5BD17A; --bad: #FF8A80; --lcd-bg: #1B2B22; --lcd-ink: #A6E8BE;
+  --accent: #3CC3A5; --on-accent: #08130E; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2, .num { font-family: var(--display); text-wrap: balance; }
+h1 { font-size: 1.6rem; margin: 0; line-height: 1.1; }
+h2 { font-size: 1.05rem; margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.82rem; }
+.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; padding: 3px; background: var(--surface); gap: 2px; }
+.seg button { font: inherit; font-size: 0.85rem; padding: 6px 12px; border: 0; background: transparent; color: var(--muted); border-radius: 6px; cursor: pointer; }
+.seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.banner { font-size: 0.82rem; padding: 8px 12px; border-radius: 8px; border: 1px dashed var(--line); color: var(--muted); background: var(--surface); }
+.hero { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+.hero .big { font-size: 2.6rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero .big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
+.regs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.reg { background: var(--lcd-bg); color: var(--lcd-ink); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.reg .code { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+.reg .digits { font-family: var(--mono); font-size: 1.55rem; font-weight: 500; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.reg .u { font-size: 0.75rem; opacity: 0.8; }
+@media (min-width: 640px) { .hero { grid-template-columns: 1.1fr 1fr; align-items: center; } }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kpi .lab { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.kpi .val { font-family: var(--display); font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi .val small { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.kpi .sub { font-size: 0.78rem; color: var(--muted); }
+.pos { color: var(--good); } .neg { color: var(--bad); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.chart { position: relative; height: 270px; width: 100%; }
+.empty { padding: 28px 8px; text-align: center; color: var(--muted); }
+form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 640px) { form { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+input[type="text"], input[type="date"] { font: inherit; font-family: var(--mono); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-width: 0; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset:disabled { opacity: 0.5; }
+.btn { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); font-weight: 500; }
+.btn.tiny { padding: 4px 10px; font-size: 0.78rem; }
+.formfoot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.err { color: var(--bad); font-size: 0.85rem; }
+.ok { color: var(--good); font-size: 0.85rem; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; min-width: 560px; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--muted); font-size: 0.76rem; }
+td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Medidor Solar</h1>
+      <div class="muted small" id="sub">Equatorial · Cronos 6021-NG</div>
+    </div>
+    <div class="seg" role="group" aria-label="Fonte dos dados">
+      <button id="m-demo" aria-pressed="true">Exemplo</button>
+      <button id="m-real" aria-pressed="false">Meus dados</button>
+    </div>
+  </div>
+
+  <div class="banner" id="banner"></div>
+
+  <section class="hero" aria-label="Última leitura">
+    <div>
+      <div class="muted small">Saldo de créditos desde a instalação</div>
+      <div class="num big" id="saldo">—</div>
+      <div class="muted small" id="saldoNote"></div>
+    </div>
+    <div class="regs">
+      <div class="reg"><div class="code">103 · injetada</div><div class="digits" id="r103">000000</div><div class="u">kWh</div></div>
+      <div class="reg"><div class="code">03 · consumida</div><div class="digits" id="r03">000000</div><div class="u">kWh</div></div>
+    </div>
+  </section>
+
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+    <div class="seg" role="tablist" aria-label="Período" id="tabs">
+      <button role="tab" data-v="day" aria-selected="false">Dia</button>
+      <button role="tab" data-v="week" aria-selected="false">Semana</button>
+      <button role="tab" data-v="month" aria-selected="true">Mês</button>
+      <button role="tab" data-v="year" aria-selected="false">Ano</button>
+    </div>
+    <div class="muted small" id="winName"></div>
+  </div>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores"></section>
+
+  <section class="card">
+    <h2>Consumo da rede e energia injetada</h2>
+    <div class="chart"><canvas id="c1" role="img" aria-label="Gráfico de barras: consumo da rede e energia injetada por período"></canvas></div>
+    <div class="empty" id="e1" hidden></div>
+    <div class="muted small">Entre duas leituras, o total é dividido igualmente pelos dias. Quanto mais frequente a leitura, mais fiel o gráfico por dia.</div>
+  </section>
+
+  <section class="card">
+    <h2>Saldo de créditos acumulado</h2>
+    <div class="chart"><canvas id="c2" role="img" aria-label="Gráfico de linha: saldo de créditos acumulado em kWh"></canvas></div>
+    <div class="empty" id="e2" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Nova leitura</h2>
+    <form id="f" novalidate>
+      <fieldset id="fs" style="display:contents">
+        <label for="fd">Data<input id="fd" type="date" required></label>
+        <label for="f03">Código 03 · consumida<input id="f03" type="text" inputmode="decimal" placeholder="001549" autocomplete="off"></label>
+        <label for="f103">Código 103 · injetada<input id="f103" type="text" inputmode="decimal" placeholder="003328" autocomplete="off"></label>
+        <label for="fg">Inversor (opcional)<input id="fg" type="text" inputmode="decimal" placeholder="kWh total" autocomplete="off"></label>
+        <div class="formfoot">
+          <button class="btn" type="submit" id="fsub">Salvar leitura</button>
+          <span id="fmsg" role="status"></span>
+        </div>
+      </fieldset>
+    </form>
+    <div class="muted small">Digite os números como aparecem no visor. O medidor só acumula, então cada valor precisa ser igual ou maior que o da leitura anterior.</div>
+  </section>
+
+  <section class="card">
+    <div class="top"><h2>Leituras</h2><button class="btn ghost tiny" id="reset">Voltar à leitura inicial</button></div>
+    <div class="tablewrap"><table id="tbl"></table></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var DAY = 864e5;
+  var MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  var $ = function (s) { return document.querySelector(s); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var BASE = [{ date: '2026-11-29', c03: 1549, c103: 3328, inv: null }];
+  var real = (function () {
+    try { var v = JSON.parse(store.get('ms.real')); if (Array.isArray(v) && v.length) return v; } catch (e) {}
+    return BASE.slice();
+  })();
+  var mode = 'demo', view = 'month', charts = {};
+
+  function parse(d) { var p = d.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }
+  function iso(t) { return new Date(t).toISOString().slice(0, 10); }
+  function fmtDate(d) { var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function fmtDM(t) { var d = new Date(t); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
+  function fmt(n, dec) { return n.toLocaleString('pt-BR', { maximumFractionDigits: dec == null ? 1 : dec }); }
+  function reg(n) { return String(Math.round(n)).padStart(6, '0'); }
+
+  // ---------- dados de exemplo (terminam na leitura real de 29/11/2026) ----------
+  function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function buildDemo() {
+    var r = rng(7), N = 52, end = parse('2026-11-29'), wc = [], wi = [], sc = [], k;
+    for (k = 0; k < N; k++) {
+      wc.push((1 + 0.2 * Math.cos(2 * Math.PI * (k - 8) / N)) * (0.8 + 0.4 * r()));
+      wi.push((1 + 0.3 * Math.sin(2 * Math.PI * (k - 22) / N)) * (0.75 + 0.5 * r()));
+      sc.push(31 * (0.85 + 0.3 * r()));
+    }
+    function cum(w, T) { var S = w.reduce(function (a, b) { return a + b; }, 0), a = 0; return [0].concat(w.map(function (x) { a += x; return Math.round(T * a / S); })); }
+    var C = cum(wc, 1549), I = cum(wi, 3328), ga = 0, out = [];
+    for (k = 0; k <= N; k++) {
+      if (k > 0) ga += (I[k] - I[k - 1]) + sc[k - 1];
+      out.push({ date: iso(end - (N - k) * 7 * DAY), c03: C[k], c103: I[k], inv: Math.round(ga) });
+    }
+    return out;
+  }
+  var demo = buildDemo();
+  function readings() { return (mode === 'demo' ? demo : real).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); }
+
+  // ---------- cálculo ----------
+  function dailySeries(rs) {
+    var days = [], k, j;
+    for (k = 1; k < rs.length; k++) {
+      var a = rs[k - 1], b = rs[k], t0 = parse(a.date), n = Math.round((parse(b.date) - t0) / DAY);
+      if (n <= 0) continue;
+      var hasG = a.inv != null && b.inv != null;
+      for (j = 1; j <= n; j++) days.push({ t: t0 + j * DAY, c: (b.c03 - a.c03) / n, i: (b.c103 - a.c103) / n, g: hasG ? (b.inv - a.inv) / n : null });
+    }
+    return days;
+  }
+  function weekStart(t) { return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY; }
+  var VIEWS = {
+    day:   { n: 30, key: function (t) { return t; }, lab: fmtDM, name: 'últimos 30 dias' },
+    week:  { n: 12, key: weekStart, lab: function (t) { return 'sem ' + fmtDM(t); }, name: 'últimas 12 semanas' },
+    month: { n: 12, key: function (t) { var d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); }, lab: function (t) { var d = new Date(t); return MES[d.getUTCMonth()] + '/' + String(d.getUTCFullYear()).slice(2); }, name: 'últimos 12 meses' },
+    year:  { n: 99, key: function (t) { return Date.UTC(new Date(t).getUTCFullYear(), 0, 1); }, lab: function (t) { return String(new Date(t).getUTCFullYear()); }, name: 'por ano' }
+  };
+  function bucketize(days, v) {
+    var map = {}, order = [];
+    days.forEach(function (d) {
+      var key = v.key(d.t), b = map[key];
+      if (!b) { b = map[key] = { t: key, c: 0, i: 0, g: 0, gn: 0, n: 0 }; order.push(key); }
+      b.c += d.c; b.i += d.i; b.n++; if (d.g != null) { b.g += d.g; b.gn++; }
+    });
+    order.sort(function (x, y) { return x - y; });
+    return order.map(function (k) { return map[k]; });
+  }
+
+  // ---------- tema para os gráficos ----------
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  // ---------- render ----------
+  function render() {
+    var rs = readings(), last = rs[rs.length - 1], v = VIEWS[view];
+    $('#sub').textContent = 'Equatorial · Cronos 6021-NG · leitura de ' + fmtDate(last.date);
+    $('#r103').textContent = reg(last.c103);
+    $('#r03').textContent = reg(last.c03);
+    var saldo = last.c103 - last.c03;
+    var se = $('#saldo');
+    se.innerHTML = '<span class="' + (saldo >= 0 ? 'pos' : 'neg') + '">' + (saldo >= 0 ? '+' : '−') + fmt(Math.abs(saldo), 0) + '</span> <small>kWh</small>';
+    $('#saldoNote').textContent = 'Injetado (103) menos consumido da rede (03).';
+    $('#banner').textContent = mode === 'demo'
+      ? 'Dados de exemplo: o histórico semanal é fictício. Só a última leitura (29/11/2026) é a sua. Mude para “Meus dados” para registrar leituras reais.'
+      : real.length < 2
+        ? 'Você tem 1 leitura registrada (29/11/2026). Registre a próxima daqui a alguns dias ou no dia da conta; os gráficos aparecem com 2 leituras.'
+        : 'Seus dados, salvos neste navegador. No app final eles ficam salvos na sua conta.';
+    $('#winName').textContent = v.name;
+    $('#fs').disabled = mode === 'demo';
+    $('#reset').hidden = mode === 'demo';
+
+    var days = dailySeries(rs), all = bucketize(days, v), win = all.slice(-v.n);
+    var has = win.length > 0;
+    var tot = win.reduce(function (s, b) { s.c += b.c; s.i += b.i; s.g += b.g; s.n += b.n; return s; }, { c: 0, i: 0, g: 0, n: 0 });
+    var gOK = has && win.every(function (b) { return b.gn === b.n; });
+    renderKpis(has, gOK, tot);
+    renderCharts(all, win, gOK, v);
+    renderTable(rs);
+  }
+
+  function kpi(color, lab, val, unit, sub, cls) {
+    return '<div class="kpi"><div class="lab"><span class="dot" style="background:' + color + '"></span>' + lab + '</div>' +
+      '<div class="val ' + (cls || '') + '">' + val + (unit ? ' <small>' + unit + '</small>' : '') + '</div><div class="sub">' + sub + '</div></div>';
+  }
+  function renderKpis(has, gOK, t) {
+    var h = '', dash = '—', nog = 'informe a leitura do inversor';
+    if (!has) {
+      h += kpi('var(--consumo)', 'Consumo da rede', dash, '', 'sem período ainda');
+      h += kpi('var(--injetado)', 'Energia injetada', dash, '', 'sem período ainda');
+      h += kpi('var(--muted)', 'Saldo do período', dash, '', 'injetado − consumido');
+      h += kpi('var(--geracao)', 'Geração solar', dash, '', nog);
+      h += kpi('var(--muted)', 'Consumo total da casa', dash, '', nog);
+      h += kpi('var(--muted)', 'Cobertura solar', dash, '', nog);
+    } else {
+      var s = t.i - t.c, d = t.n || 1;
+      h += kpi('var(--consumo)', 'Consumo da rede', fmt(t.c), 'kWh', fmt(t.c / d) + ' kWh por dia');
+      h += kpi('var(--injetado)', 'Energia injetada', fmt(t.i), 'kWh', fmt(t.i / d) + ' kWh por dia');
+      h += kpi('var(--muted)', 'Saldo do período', (s >= 0 ? '+' : '−') + fmt(Math.abs(s)), 'kWh', s >= 0 ? 'geração sobrou' : 'consumiu mais do que injetou', s >= 0 ? 'pos' : 'neg');
+      if (gOK) {
+        var auto = t.g - t.i, tot = t.c + auto, cov = tot > 0 ? auto / tot * 100 : 0;
+        h += kpi('var(--geracao)', 'Geração solar', fmt(t.g), 'kWh', 'autoconsumo ' + fmt(auto) + ' kWh');
+        h += kpi('var(--muted)', 'Consumo total da casa', fmt(tot), 'kWh', 'rede + autoconsumo');
+        h += kpi('var(--muted)', 'Cobertura solar', fmt(cov, 0), '%', 'do consumo veio do sol direto');
+      } else {
+        h += kpi('var(--geracao)', 'Geração solar', dash, '', nog);
+        h += kpi('var(--muted)', 'Consumo total da casa', dash, '', nog);
+        h += kpi('var(--muted)', 'Cobertura solar', dash, '', nog);
+      }
+    }
+    $('#kpis').innerHTML = h;
+  }
+
+  function renderCharts(all, win, gOK, v) {
+    ['c1', 'c2'].forEach(function (id) { if (charts[id]) { charts[id].destroy(); charts[id] = null; } });
+    var none = win.length === 0;
+    $('#e1').hidden = $('#e2').hidden = !none;
+    document.querySelectorAll('.chart').forEach(function (el) { el.hidden = none; });
+    var msg = 'Precisa de pelo menos 2 leituras para calcular o período. Registre a próxima leitura em “Nova leitura”.';
+    $('#e1').textContent = msg; $('#e2').textContent = msg;
+    if (none || typeof Chart === 'undefined') return;
+
+    var cCons = css('--consumo'), cInj = css('--injetado'), cGer = css('--geracao'), muted = css('--muted'), line = css('--line'), fg = css('--fg');
+    var labels = win.map(function (b) { return v.lab(b.t); });
+    var common = function (extra) {
+      return {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', align: 'start', labels: { color: fg, boxWidth: 12, boxHeight: 12, font: { family: 'IBM Plex Sans' } } },
+          tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.parsed.y) + ' kWh'; } } }
+        },
+        scales: {
+          x: { ticks: { color: muted, maxRotation: 0, autoSkip: true, font: { family: 'IBM Plex Sans' } }, grid: { display: false }, border: { color: line } },
+          y: { beginAtZero: extra, ticks: { color: muted, font: { family: 'IBM Plex Mono' } }, grid: { color: line }, border: { display: false }, title: { display: true, text: 'kWh', color: muted } }
+        }
+      };
+    };
+    var ds = [
+      { type: 'bar', label: 'Consumo da rede', data: win.map(function (b) { return +b.c.toFixed(2); }), backgroundColor: cCons, borderRadius: 3, order: 2 },
+      { type: 'bar', label: 'Injetado', data: win.map(function (b) { return +b.i.toFixed(2); }), backgroundColor: cInj, borderRadius: 3, order: 2 }
+    ];
+    if (gOK) ds.push({ type: 'line', label: 'Geração (inversor)', data: win.map(function (b) { return +b.g.toFixed(2); }), borderColor: cGer, backgroundColor: cGer, borderWidth: 2, pointRadius: win.length > 20 ? 0 : 3, tension: 0.25, order: 1 });
+    charts.c1 = new Chart($('#c1'), { data: { labels: labels, datasets: ds }, options: common(true) });
+
+    var base = all.length ? 0 : 0, acc = 0, rs = readings();
+    base = rs[0].c103 - rs[0].c03;
+    var cumAll = all.map(function (b) { acc += b.i - b.c; return base + acc; });
+    var cum = cumAll.slice(-v.n);
+    var o2 = common(false);
+    o2.plugins.legend.display = false;
+    charts.c2 = new Chart($('#c2'), {
+      type: 'line',
+      data: { labels: labels, datasets: [{ label: 'Saldo', data: cum.map(function (x) { return +x.toFixed(1); }), borderColor: cInj, backgroundColor: cInj + '33', fill: true, borderWidth: 2, pointRadius: win.length > 20 ? 0 : 3, tension: 0.25 }] },
+      options: o2
+    });
+  }
+
+  function renderTable(rs) {
+    var h = '<thead><tr><th>Data</th><th>Cód. 03</th><th>Cód. 103</th><th>Inversor</th><th>Δ consumo</th><th>Δ injetado</th><th></th></tr></thead><tbody>';
+    for (var k = rs.length - 1; k >= 0; k--) {
+      var r = rs[k], p = rs[k - 1];
+      h += '<tr><td>' + fmtDate(r.date) + '</td><td class="mono">' + reg(r.c03) + '</td><td class="mono">' + reg(r.c103) + '</td><td class="mono">' + (r.inv != null ? fmt(r.inv, 1) : '—') + '</td>' +
+        '<td class="mono">' + (p ? '+' + fmt(r.c03 - p.c03, 0) : '—') + '</td><td class="mono">' + (p ? '+' + fmt(r.c103 - p.c103, 0) : '—') + '</td>' +
+        '<td>' + (mode === 'real' && rs.length > 1 ? '<button class="btn ghost tiny" data-del="' + r.date + '">remover</button>' : '') + '</td></tr>';
+    }
+    $('#tbl').innerHTML = h + '</tbody>';
+  }
+
+  // ---------- interações ----------
+  function num(s) { s = String(s).trim().replace(/\./g, '').replace(',', '.'); return s === '' ? null : Number(s); }
+  function validate(list) {
+    var lastInv = null;
+    for (var k = 0; k < list.length; k++) {
+      var b = list[k], a = list[k - 1];
+      if (a && b.date === a.date) return 'Já existe uma leitura em ' + fmtDate(b.date) + '. Remova a antiga antes de salvar outra no mesmo dia.';
+      if (a && b.c03 < a.c03) return 'O código 03 (' + b.c03 + ') ficou menor que o da leitura de ' + fmtDate(a.date) + ' (' + a.c03 + '). Confira o número.';
+      if (a && b.c103 < a.c103) return 'O código 103 (' + b.c103 + ') ficou menor que o da leitura de ' + fmtDate(a.date) + ' (' + a.c103 + '). Confira o número.';
+      if (b.inv != null) { if (lastInv != null && b.inv < lastInv) return 'O total do inversor ficou menor que o de uma leitura anterior (' + lastInv + '). Confira o número.'; lastInv = b.inv; }
+    }
+    return '';
+  }
+  function setMode(m) {
+    mode = m;
+    $('#m-demo').setAttribute('aria-pressed', m === 'demo');
+    $('#m-real').setAttribute('aria-pressed', m === 'real');
+    render();
+  }
+  $('#m-demo').onclick = function () { setMode('demo'); };
+  $('#m-real').onclick = function () { setMode('real'); };
+  $('#tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-v]'); if (!b) return;
+    view = b.dataset.v;
+    document.querySelectorAll('#tabs button').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+    render();
+  });
+  $('#f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('#fmsg'); msg.className = 'err';
+    var date = $('#fd').value, c03 = num($('#f03').value), c103 = num($('#f103').value), inv = num($('#fg').value);
+    if (!date) { msg.textContent = 'Informe a data da leitura.'; return; }
+    if (c03 == null || isNaN(c03) || c103 == null || isNaN(c103) || c03 < 0 || c103 < 0) { msg.textContent = 'Preencha os códigos 03 e 103 com números.'; return; }
+    if (inv != null && (isNaN(inv) || inv < 0)) { msg.textContent = 'O total do inversor precisa ser um número.'; return; }
+    var next = real.concat([{ date: date, c03: c03, c103: c103, inv: inv }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var bad = validate(next);
+    if (bad) { msg.textContent = bad; return; }
+    real = next; store.set('ms.real', JSON.stringify(real));
+    ['#f03', '#f103', '#fg'].forEach(function (s) { $(s).value = ''; });
+    render();
+    msg.className = 'ok'; msg.textContent = 'Leitura salva.';
+  });
+  $('#tbl').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-del]'); if (!b || real.length < 2) return;
+    real = real.filter(function (r) { return r.date !== b.dataset.del; });
+    store.set('ms.real', JSON.stringify(real)); render();
+  });
+  $('#reset').onclick = function () { real = BASE.slice(); store.set('ms.real', JSON.stringify(real)); render(); };
+
+  var t = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
+  $('#fd').value = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  render();
+})();
+</script>
